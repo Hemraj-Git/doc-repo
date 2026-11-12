@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: "Centralised, traceable document management for the institute.",
+  description: "CGMatrix — Compliance and Governance Matrix: documents, KPIs and approvals, traceable end to end.",
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

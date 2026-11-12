@@ -1,4 +1,6 @@
-# Marine Institute DMS
+# CGMatrix
+
+**Compliance and Governance Matrix.** A product of PMV, powered by HMS Digital Solutions.
 
 Centralised document management for the institute: academic, HR, student records, and Quality & Compliance documents. Every document is traceable, with its versions, timestamps, owner and permissions. Access follows departments, the reporting hierarchy and configurable roles (RBAC).
 

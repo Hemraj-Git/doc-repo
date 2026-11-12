@@ -6,14 +6,10 @@ import { formatDate, formatDateTime, todayIso } from "@/lib/format"
 import { entryStatusLabel, type KpiEntryStatus } from "@/lib/kpis"
 import { createClient } from "@/lib/supabase/server"
 import { parseAssignmentFilters } from "../filters"
+import { csvCell } from "@/lib/csv"
 
 const PAGE = 1000
 const MAX_ROWS = 50_000
-
-const csvCell = (v: unknown) => {
-  const s = v == null ? "" : String(v)
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
 
 type EntryDb = {
   id: string

@@ -5,14 +5,10 @@ import { listVerifications } from "@/lib/data/students"
 import { formatDateTime } from "@/lib/format"
 import { VERIFICATION_OUTCOME_LABELS } from "@/lib/students"
 import { parseVerificationFilters } from "../filters"
+import { csvCell } from "@/lib/csv"
 
 const MAX_ROWS = 20_000
 const PAGE = 1000
-
-const csvCell = (v: unknown) => {
-  const s = v == null ? "" : String(v)
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
 
 /** CSV export of the verification log with the page's filters. */
 export async function GET(request: NextRequest) {

@@ -1,5 +1,6 @@
 import "server-only"
 import { cache } from "react"
+import { supabaseEnv } from "@/lib/config"
 import { createClient } from "@/lib/supabase/server"
 
 export type InstituteSettings = {
@@ -8,6 +9,8 @@ export type InstituteSettings = {
   contactEmail: string | null
   academicYearStartMonth: number
   logoPath: string | null
+  /** Square logo for the collapsed sidebar. */
+  logoShortPath: string | null
   updatedAt: string
 }
 
@@ -16,7 +19,7 @@ export const getInstituteSettings = cache(async (): Promise<InstituteSettings> =
   const supabase = await createClient()
   const { data, error } = await supabase
     .from("institute_settings")
-    .select("institute_name, address, contact_email, academic_year_start_month, logo_path, updated_at")
+    .select("*") // "*" so a missing optional column (logo_short_path before its migration) is not an error
     .maybeSingle()
   if (error) throw new Error(`Could not load institute settings: ${error.message}`)
   const s = (data ?? {}) as {
@@ -25,6 +28,7 @@ export const getInstituteSettings = cache(async (): Promise<InstituteSettings> =
     contact_email?: string | null
     academic_year_start_month?: number
     logo_path?: string | null
+    logo_short_path?: string | null
     updated_at?: string
   }
   return {
@@ -33,6 +37,12 @@ export const getInstituteSettings = cache(async (): Promise<InstituteSettings> =
     contactEmail: s.contact_email ?? null,
     academicYearStartMonth: s.academic_year_start_month ?? 7,
     logoPath: s.logo_path ?? null,
+    logoShortPath: s.logo_short_path ?? null,
     updatedAt: s.updated_at ?? new Date(0).toISOString(),
   }
 })
+
+/** Public URL of a file in the branding bucket. */
+export function brandingUrl(path: string | null) {
+  return path ? `${supabaseEnv().url}/storage/v1/object/public/branding/${path}` : null
+}

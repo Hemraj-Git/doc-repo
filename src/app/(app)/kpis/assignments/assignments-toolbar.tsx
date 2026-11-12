@@ -21,6 +21,7 @@ export function AssignmentsToolbar({ kpis, departments, designations }: { kpis: 
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
+    next.delete("show") // a new filter starts from the first page
     startTransition(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`))
   }
   const select = (key: string, options: Option[], all: string, className = "w-full sm:w-48") => (

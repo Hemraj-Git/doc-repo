@@ -332,19 +332,38 @@ function toAssignment(a: AssignmentDb, summary: AssignmentSummary | undefined): 
 
 export type AssignmentFilters = { kpiId?: string; departmentId?: string; status?: "active" | "ended"; q?: string; designation?: string }
 
-/** Assignments the user may see (RLS decides), with their scores. */
-export async function listAssignments(filters: AssignmentFilters = {}): Promise<AssignmentRow[]> {
+/** Every assignment has a person, so an inner join lets the database filter on their name and designation. */
+const ASSIGNMENT_COLUMNS_FILTERABLE = ASSIGNMENT_COLUMNS.replace("kpi_assignments_user_id_fkey(", "kpi_assignments_user_id_fkey!inner(")
+
+/**
+ * Assignments the user may see (RLS decides), newest first, with their scores.
+ * Search and filters run in the database, so `limit` cuts the matching rows, not the whole table.
+ */
+export async function listAssignments(filters: AssignmentFilters = {}, limit = 1000): Promise<AssignmentRow[]> {
   const supabase = await createClient()
-  let q = supabase.from("kpi_assignments").select(ASSIGNMENT_COLUMNS)
-  if (filters.kpiId) q = q.eq("kpi_id", filters.kpiId)
-  if (filters.departmentId) q = q.eq("department_id", filters.departmentId)
-  if (filters.status) q = q.eq("status", filters.status)
-  const { data, error } = await q.order("created_at", { ascending: false }).limit(1000)
-  if (error) throw new Error(`Could not load KPI assignments: ${error.message}`)
-  let rows = (data ?? []) as unknown as AssignmentDb[]
-  const term = filters.q?.trim().toLowerCase()
-  if (term) rows = rows.filter((r) => r.user.full_name.toLowerCase().includes(term) || r.kpi_name.toLowerCase().includes(term))
-  if (filters.designation) rows = rows.filter((r) => (r.user.designation ?? "").trim() === filters.designation)
+  // PostgREST treats * as a wildcard too.
+  const term = filters.q?.trim().replace(/[%*]/g, " ").trim()
+
+  // A search matches the KPI name or the person's name. PostgREST can't OR a column with an
+  // embedded one, so run one query for each and merge them.
+  const fetch = async (match: "kpi" | "person" | null) => {
+    let q = supabase.from("kpi_assignments").select(ASSIGNMENT_COLUMNS_FILTERABLE)
+    if (filters.kpiId) q = q.eq("kpi_id", filters.kpiId)
+    if (filters.departmentId) q = q.eq("department_id", filters.departmentId)
+    if (filters.status) q = q.eq("status", filters.status)
+    if (filters.designation) q = q.eq("user.designation", filters.designation)
+    if (match === "kpi") q = q.ilike("kpi_name", `%${term}%`)
+    if (match === "person") q = q.ilike("user.full_name", `%${term}%`)
+    const { data, error } = await q.order("created_at", { ascending: false }).order("id").limit(limit)
+    if (error) throw new Error(`Could not load KPI assignments: ${error.message}`)
+    return (data ?? []) as unknown as AssignmentDb[]
+  }
+
+  const lists = term ? await Promise.all([fetch("kpi"), fetch("person")]) : [await fetch(null)]
+  const byId = new Map(lists.flat().map((r) => [r.id, r]))
+  const rows = [...byId.values()]
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? -1 : 1))
+    .slice(0, limit)
   const sums = await summaries(rows.map((r) => r.id))
   return rows.map((r) => toAssignment(r, sums.get(r.id)))
 }

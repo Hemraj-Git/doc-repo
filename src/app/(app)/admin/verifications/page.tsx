@@ -11,6 +11,7 @@ import { VERIFICATION_OUTCOME_LABELS } from "@/lib/students"
 import { parseVerificationFilters } from "./filters"
 import { VerificationsToolbar } from "./verifications-toolbar"
 import { EmptyState } from "@/components/empty-state"
+import { ShowMore, filterParams, shownRows } from "@/components/show-more"
 
 export const metadata: Metadata = { title: "Verification Log" }
 
@@ -25,7 +26,9 @@ export default async function VerificationsPage({ searchParams }: PageProps<"/ad
   await requireNavAccess("/admin/verifications")
   const params = await searchParams
   const filters = parseVerificationFilters((k) => (typeof params[k] === "string" ? (params[k] as string) : undefined))
-  const rows = await listVerifications(filters)
+  const shown = shownRows(params.show)
+  const fetched = await listVerifications(filters, shown + 1)
+  const rows = fetched.slice(0, shown)
 
   return (
     <>
@@ -107,7 +110,11 @@ export default async function VerificationsPage({ searchParams }: PageProps<"/ad
           </Table>
         </div>
       )}
-      {rows.length === 200 && <p className="mt-2 text-xs text-muted-foreground">Showing the latest 200. Narrow the dates or export to see more.</p>}
+      {fetched.length > shown && (
+        <div className="mt-4">
+          <ShowMore shown={shown} params={filterParams(params)} limitNote="Narrow the dates or export to see older requests." />
+        </div>
+      )}
     </>
   )
 }

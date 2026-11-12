@@ -1,8 +1,7 @@
 import type { Metadata } from "next"
 import { PageHeader } from "@/components/page-header"
 import { requireNavAccess } from "@/lib/auth/guards"
-import { getInstituteSettings } from "@/lib/data/settings"
-import { supabaseEnv } from "@/lib/config"
+import { brandingUrl, getInstituteSettings } from "@/lib/data/settings"
 import { LogoCard } from "./logo-card"
 import { SettingsForm } from "./settings-form"
 
@@ -27,8 +26,9 @@ export default async function SettingsPage() {
           academicYearStartMonth: s.academicYearStartMonth,
         }}
       />
-      <div className="mt-6">
-        <LogoCard logoUrl={s.logoPath ? `${supabaseEnv().url}/storage/v1/object/public/branding/${s.logoPath}` : null} canEdit />
+      <div className="mt-6 space-y-6">
+        <LogoCard kind="full" logoUrl={brandingUrl(s.logoPath)} canEdit />
+        <LogoCard kind="short" logoUrl={brandingUrl(s.logoShortPath)} canEdit />
       </div>
     </>
   )

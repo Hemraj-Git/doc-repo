@@ -190,6 +190,7 @@ export function describeAudit(e: AuditEntry, l: AuditLookups, { withSubject = tr
         contact_email: "contact email",
         academic_year_start_month: "academic year start month",
         logo_path: "logo",
+        logo_short_path: "short logo",
       })
       return fields.length ? { text: `Changed institute settings: ${fields.join(", ")}`, href: "/admin/settings" } : null
     }

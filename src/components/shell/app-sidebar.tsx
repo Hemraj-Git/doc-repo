@@ -19,15 +19,16 @@ import {
 } from "@/components/ui/sidebar"
 import type { AccessContext } from "@/lib/auth/permissions"
 import { visibleNav, type NavItem } from "@/lib/nav/config"
+import { ProductInfo } from "./product-info"
 
 type Props = {
-  appName: string
-  department: { name: string; code: string }
+  institute: { name: string; logoUrl: string | null; shortLogoUrl: string | null }
+  version: string
   access: AccessContext
   badges: Partial<Record<NonNullable<NavItem["badge"]>, number>>
 }
 
-export function AppSidebar({ appName, department, access, badges }: Props) {
+export function AppSidebar({ institute, version, access, badges }: Props) {
   const pathname = usePathname()
   const groups = visibleNav(access)
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
@@ -35,19 +36,49 @@ export function AppSidebar({ appName, department, access, badges }: Props) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" render={<Link href="/dashboard" />} tooltip={appName}>
-              <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                <Anchor className="size-4" />
-              </span>
-              <span className="grid flex-1 text-left leading-tight">
-                <span className="truncate font-semibold">{appName}</span>
-                <span className="truncate text-xs text-muted-foreground">Document Management</span>
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {institute.logoUrl ? (
+          <>
+            {/* Expanded: the client's full logo (it carries the name) */}
+            <Link
+              href="/dashboard"
+              aria-label={`${institute.name} – Dashboard`}
+              className="flex h-12 items-center rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:hidden"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- logo from the public branding bucket */}
+              <img src={institute.logoUrl} alt={institute.name} className="h-11 w-auto max-w-full object-contain object-left" />
+            </Link>
+            {/* Collapsed: the short logo, else the left (emblem) part of the main logo */}
+            <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
+              <SidebarMenuItem>
+                <SidebarMenuButton size="lg" render={<Link href="/dashboard" />} tooltip={institute.name}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- logo from the public branding bucket */}
+                  <img
+                    src={institute.shortLogoUrl ?? institute.logoUrl}
+                    alt=""
+                    className={`size-8 shrink-0 ${institute.shortLogoUrl ? "object-contain" : "object-cover object-left"}`}
+                  />
+                  <span className="sr-only">{institute.name}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </>
+        ) : (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton size="lg" render={<Link href="/dashboard" />} tooltip={institute.name}>
+                {institute.shortLogoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- logo from the public branding bucket
+                  <img src={institute.shortLogoUrl} alt="" className="size-8 shrink-0 object-contain" />
+                ) : (
+                  <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+                    <Anchor className="size-4" />
+                  </span>
+                )}
+                <span className="truncate font-semibold">{institute.name}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        )}
       </SidebarHeader>
 
       <SidebarContent>
@@ -83,12 +114,7 @@ export function AppSidebar({ appName, department, access, badges }: Props) {
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="border-t px-2 pt-3 pb-1 text-xs group-data-[collapsible=icon]:hidden">
-          <div className="text-muted-foreground">Department</div>
-          <div className="truncate font-medium text-foreground">
-            {department.name} <span className="font-normal text-muted-foreground">· {department.code}</span>
-          </div>
-        </div>
+        <ProductInfo version={version} licensedTo={institute.name} />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

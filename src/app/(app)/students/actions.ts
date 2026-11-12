@@ -7,6 +7,7 @@ import { fail, fromDbError, invalid, ok, type ActionResult } from "@/lib/actions
 import { canManageCertificates, canViewStudents, hasPerm } from "@/lib/auth/permissions"
 import { requireAppContext } from "@/lib/auth/session"
 import { contentMatchesExtension, describeFile } from "@/lib/files"
+import { inspectFile } from "@/lib/file-safety"
 import { MAX_CERTIFICATE_BYTES } from "@/lib/students"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
@@ -128,6 +129,8 @@ async function checkUploaded(path: string, originalFilename: string) {
   if (!contentMatchesExtension(file.ext, bytes)) {
     return discard(`The file's content does not match its .${file.ext} extension.`)
   }
+  const safety = await inspectFile(file.ext, bytes)
+  if (!safety.ok) return discard(safety.reason)
   return ok({
     file,
     size: bytes.byteLength,

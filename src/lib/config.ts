@@ -1,4 +1,4 @@
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "Marine Institute DMS"
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "CGMatrix"
 /** Institute's local timezone, used for greetings and displayed timestamps. */
 export const APP_TIMEZONE = process.env.NEXT_PUBLIC_APP_TIMEZONE || "Asia/Kolkata"
 

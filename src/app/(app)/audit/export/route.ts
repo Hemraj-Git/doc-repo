@@ -4,14 +4,10 @@ import { hasPerm } from "@/lib/auth/permissions"
 import { getAppContext } from "@/lib/auth/session"
 import { buildLookups, listAudit, parseAuditFilters } from "@/lib/data/audit"
 import { formatDateTime } from "@/lib/format"
+import { csvCell } from "@/lib/csv"
 
 const MAX_ROWS = 10_000
 const PAGE = 500
-
-const csvCell = (v: unknown) => {
-  const s = v == null ? "" : typeof v === "string" ? v : JSON.stringify(v)
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
 
 /** CSV export of the audit log with the same filters as the page (RLS still applies). */
 export async function GET(request: NextRequest) {

@@ -1,6 +1,6 @@
 {
   "name": "marine-dms",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "engines": {
     "node": ">=22.12"
@@ -15,6 +15,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test:db": "node --test \"tests/db/*.test.mjs\"",
+    "test:files": "node --test \"tests/files/*.test.mjs\"",
     "db:push": "supabase db push",
     "bootstrap:admin": "node --env-file=.env.local scripts/bootstrap-admin.mjs"
   },

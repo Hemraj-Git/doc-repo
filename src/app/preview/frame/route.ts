@@ -33,7 +33,7 @@ export function GET() {
   .sheet-root { padding: 12px; }
   .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
   .tabs button { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid #d8d7d0; border-radius: 6px; background: #fff; cursor: pointer; }
-  .tabs button[aria-selected="true"] { background: #1f3f73; border-color: #1f3f73; color: #fff; }
+  .tabs button[aria-selected="true"] { background: #1447e6; border-color: #1447e6; color: #fff; }
   .sheet { overflow: auto; background: #fff; border: 1px solid #e1e0d9; border-radius: 8px; max-height: calc(100vh - 80px); }
   .sheet table { border-collapse: collapse; font-size: 13px; }
   .sheet td { border: 1px solid #e8e7e1; padding: 3px 8px; white-space: nowrap; vertical-align: top; }

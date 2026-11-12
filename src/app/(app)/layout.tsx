@@ -4,15 +4,26 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AppHeader } from "@/components/shell/app-header"
 import { AppSidebar } from "@/components/shell/app-sidebar"
 import { requireAppContext } from "@/lib/auth/session"
-import { APP_NAME } from "@/lib/config"
 import { getTaskCounts, listNotifications } from "@/lib/data/documents"
+import { brandingUrl, getInstituteSettings } from "@/lib/data/settings"
+import packageJson from "../../../package.json"
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireAppContext()
   if (ctx.user.mustChangePassword) redirect("/change-password")
 
-  const [cookieStore, counts, notifications] = await Promise.all([cookies(), getTaskCounts(), listNotifications()])
+  const [cookieStore, counts, notifications, settings] = await Promise.all([
+    cookies(),
+    getTaskCounts(),
+    listNotifications(),
+    getInstituteSettings(),
+  ])
   const sidebarOpen = cookieStore.get("sidebar_state")?.value !== "false"
+  const institute = {
+    name: settings.instituteName,
+    logoUrl: brandingUrl(settings.logoPath),
+    shortLogoUrl: brandingUrl(settings.logoShortPath),
+  }
   const access = { permissions: ctx.permissions, isHod: ctx.isHod, hasSubordinates: ctx.hasSubordinates }
 
   return (
@@ -24,14 +35,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         Skip to main content
       </a>
       <AppSidebar
-        appName={APP_NAME}
-        department={ctx.department}
+        institute={institute}
+        version={packageJson.version}
         access={access}
         badges={{ tasks: counts.toUpload + counts.toReview + counts.kpiToFill + counts.kpiToReview + counts.kpiToScore }}
       />
       <SidebarInset>
         <AppHeader
           user={ctx.user}
+          department={ctx.department}
           roles={ctx.roles.map((r) => r.name)}
           notifications={notifications}
           unreadNotifications={counts.unreadNotifications}

@@ -2,6 +2,7 @@ import "server-only"
 import { createHash } from "node:crypto"
 import { fail, ok, type ActionResult } from "@/lib/actions"
 import { contentMatchesExtension, describeFile, MAX_UPLOAD_BYTES } from "@/lib/files"
+import { inspectFile } from "@/lib/file-safety"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 export const DOCUMENTS_BUCKET = "documents"
@@ -19,7 +20,8 @@ export function checkUploadRequest(fileName: string, sizeBytes: number): ActionR
 
 /**
  * Verifies a file the browser uploaded straight to storage: its type, its real content,
- * its size. Anything that fails is removed from storage.
+ * its size, and that it hides nothing dangerous (macros, embedded programs, etc. — see
+ * file-safety.ts). Anything that fails is removed from storage.
  */
 export async function verifyStoredUpload(
   path: string,
@@ -43,5 +45,7 @@ export async function verifyStoredUpload(
   if (!contentMatchesExtension(file.ext, bytes)) {
     return discard(`The file's content does not match its .${file.ext} extension. Re-save it in the right format and try again.`)
   }
+  const safety = await inspectFile(file.ext, bytes)
+  if (!safety.ok) return discard(safety.reason)
   return ok({ file, sizeBytes: bytes.byteLength, sha256: createHash("sha256").update(bytes).digest("hex") })
 }
