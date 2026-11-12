@@ -1,5 +1,6 @@
 import "server-only"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { firstName } from "@/lib/names"
 import { sendEmail } from "./mailer"
 import { renderEmail } from "./template"
 
@@ -27,7 +28,7 @@ export async function sendPasswordResetEmail(email: string, siteUrl: string) {
     const name = String(profile.full_name ?? "")
     const { html, text } = renderEmail({
       organisation,
-      greeting: `Hi ${name.split(/\s+/)[0] || name || "there"},`,
+      greeting: `Hi ${name ? firstName(name) : "there"},`,
       heading: "Reset your CGMatrix password",
       lines: [
         "We received a request to reset the password for your CGMatrix account.",

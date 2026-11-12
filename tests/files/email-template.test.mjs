@@ -39,3 +39,11 @@ test("only http(s) links become buttons", () => {
   assert.ok(!html.includes("javascript:"))
   assert.match(html, /href="#"/)
 })
+
+test("greets people by first name, skipping titles", async () => {
+  const { firstName } = await import("../../src/lib/names.ts")
+  assert.equal(firstName("Capt. Arvind Menon"), "Arvind")
+  assert.equal(firstName("Dr. Suresh Pillai"), "Suresh")
+  assert.equal(firstName("Priya Sharma"), "Priya")
+  assert.equal(firstName("Saswat"), "Saswat")
+})

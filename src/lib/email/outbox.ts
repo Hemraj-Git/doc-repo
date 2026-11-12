@@ -1,4 +1,5 @@
 import "server-only"
+import { firstName } from "@/lib/names"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { emailConfigured, sendEmail } from "./mailer"
 import { renderEmail } from "./template"
@@ -68,7 +69,7 @@ async function sendBatch(siteUrl: string) {
       const path = n.link && n.link.startsWith("/") && !n.link.startsWith("//") ? n.link : "/tasks"
       const { html, text } = renderEmail({
         organisation,
-        greeting: `Hi ${n.full_name.split(/\s+/)[0] || n.full_name},`,
+        greeting: `Hi ${firstName(n.full_name)},`,
         heading: n.title,
         lines: [n.body ?? "", n.actor_name ? `From: ${n.actor_name}` : ""],
         button: { label: BUTTON[n.type] ?? "Open in CGMatrix", url: `${siteUrl}${path}` },

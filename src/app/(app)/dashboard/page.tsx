@@ -21,6 +21,7 @@ import {
 } from "@/lib/data/documents"
 import { daysSince, isClosed } from "@/lib/documents"
 import { formatDate, todayIso } from "@/lib/format"
+import { firstName } from "@/lib/names"
 import { ActivityChart, type ActivityPoint } from "@/components/charts/activity-chart"
 import { BarList, type BarDatum } from "@/components/charts/bar-list"
 import {
@@ -305,7 +306,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
       <NoticeToast notice={typeof notice === "string" ? notice : undefined} />
 
       <PageHeader
-        title={`${greeting()}, ${ctx.user.fullName.split(" ")[0]}`}
+        title={`${greeting()}, ${firstName(ctx.user.fullName)}`}
         description={[ctx.user.designation, ctx.department.name].filter(Boolean).join(" · ")}
         actions={ctx.roles.map((r) => (
           <Badge key={r.id} variant={r.systemKey === "employee" ? "outline" : "secondary"}>
