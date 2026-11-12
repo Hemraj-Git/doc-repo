@@ -15,9 +15,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
-      <aside className="relative hidden flex-col overflow-hidden bg-[#012379] p-10 text-primary-foreground lg:flex">
+      <aside className="relative hidden flex-col overflow-hidden bg-[#011f6f] p-10 text-primary-foreground lg:flex">
         {/* Background: plain navy at the top (behind the text), illustration at the bottom. */}
-        <Image src="/brand/login-bg-navy.jpg" alt="" fill sizes="50vw" className="object-cover object-bottom" />
+        <Image src="/brand/login-bg-binders.jpg" alt="" fill sizes="50vw" className="object-cover object-bottom" />
         <div className="relative space-y-2">
           <Image
             src="/brand/cgmatrix-white.svg"
