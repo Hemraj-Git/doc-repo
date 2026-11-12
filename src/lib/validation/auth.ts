@@ -29,6 +29,22 @@ export const changePasswordSchema = z
     message: "Choose a password different from the current one",
   })
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address")),
+})
+
+/** token: from the emailed link; empty when the link was already accepted in this session. */
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().max(200).default(""),
+    newPassword: newPasswordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  })
+
 /** Only allow same-site relative redirects after login. */
 export function safeNextPath(next: string | undefined | null) {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/dashboard"

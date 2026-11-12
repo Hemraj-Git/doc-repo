@@ -43,6 +43,7 @@ Fill in the values from **Supabase Dashboard → Project Settings → API Keys**
 | `SUPABASE_SECRET_KEY` | secret key (`sb_secret_…`) or the legacy service_role key. **Server only.** |
 | `NEXT_PUBLIC_SITE_URL` | public address of the app, used in certificate QR codes and verification slips (falls back to the request host) |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | [Cloudflare Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile) keys for the CAPTCHA on `/verify`. Leave empty in development to use Cloudflare's always-pass test keys; **required in production**, where the portal is disabled without them. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | Outgoing email over SMTP (any provider). Sends **Forgot password** links and emails for document/KPI assignments, review requests and send-backs. Leave `SMTP_HOST` empty to turn email off; the in-app bell still works. |
 | `VERIFY_IP_SALT` | random secret used to hash requester IPs in the verification log (`openssl rand -hex 32`) |
 
 ### 3. Configure Auth in the dashboard

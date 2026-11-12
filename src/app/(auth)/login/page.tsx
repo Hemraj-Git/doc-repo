@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import { LoginForm } from "./login-form"
 
 export const metadata: Metadata = { title: "Sign in" }
@@ -22,8 +23,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </p>
       </div>
       <LoginForm next={nextPath} initialError={errorText} />
-      <p className="text-xs text-muted-foreground">
-        Forgot your password? Ask the administrator to reset it.
+      <p className="text-sm">
+        <Link href="/forgot-password" className="text-primary underline-offset-4 hover:underline">
+          Forgot your password?
+        </Link>
       </p>
     </div>
   )

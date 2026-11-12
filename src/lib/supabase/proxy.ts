@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 import { supabaseEnv } from "@/lib/config"
 
-const PUBLIC_PATHS = ["/login", "/auth", "/verify"]
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/reset-password", "/auth", "/verify"]
 
 function isPublic(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
