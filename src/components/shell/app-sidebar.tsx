@@ -1,6 +1,6 @@
 "use client"
 
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { usePathname } from "next/navigation"
 import { Anchor } from "lucide-react"
 import {
@@ -20,6 +20,7 @@ import {
 import type { AccessContext } from "@/lib/auth/permissions"
 import { visibleNav, type NavItem } from "@/lib/nav/config"
 import { ProductInfo } from "./product-info"
+import { InstituteLogo } from "@/components/institute-logo"
 
 type Props = {
   institute: { name: string; logoUrl: string | null; shortLogoUrl: string | null }
@@ -44,18 +45,19 @@ export function AppSidebar({ institute, version, access, badges }: Props) {
               aria-label={`${institute.name} – Dashboard`}
               className="flex h-12 items-center rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:hidden"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- logo from the public branding bucket */}
-              <img src={institute.logoUrl} alt={institute.name} className="h-11 w-auto max-w-full object-contain object-left" />
+              <InstituteLogo src={institute.logoUrl} alt={institute.name} className="h-11 w-full" width={230} priority />
             </Link>
             {/* Collapsed: the short logo, else the left (emblem) part of the main logo */}
             <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
               <SidebarMenuItem>
                 <SidebarMenuButton size="lg" render={<Link href="/dashboard" />} tooltip={institute.name}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- logo from the public branding bucket */}
-                  <img
+                  <InstituteLogo
                     src={institute.shortLogoUrl ?? institute.logoUrl}
                     alt=""
-                    className={`size-8 shrink-0 ${institute.shortLogoUrl ? "object-contain" : "object-cover object-left"}`}
+                    className="size-8"
+                    fit={institute.shortLogoUrl ? "contain" : "cover-left"}
+                    width={institute.shortLogoUrl ? 32 : 120}
+                    priority
                   />
                   <span className="sr-only">{institute.name}</span>
                 </SidebarMenuButton>
@@ -67,8 +69,7 @@ export function AppSidebar({ institute, version, access, badges }: Props) {
             <SidebarMenuItem>
               <SidebarMenuButton size="lg" render={<Link href="/dashboard" />} tooltip={institute.name}>
                 {institute.shortLogoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- logo from the public branding bucket
-                  <img src={institute.shortLogoUrl} alt="" className="size-8 shrink-0 object-contain" />
+                  <InstituteLogo src={institute.shortLogoUrl} alt="" className="size-8" width={32} priority />
                 ) : (
                   <span className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                     <Anchor className="size-4" />

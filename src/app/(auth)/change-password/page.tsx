@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { ArrowLeft } from "lucide-react"
 import { requireAppContext } from "@/lib/auth/session"
 import { ChangePasswordForm } from "./change-password-form"

@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { redirect } from "next/navigation"
 import { Building2, ChevronRight } from "lucide-react"
 import { PageHeader } from "@/components/page-header"

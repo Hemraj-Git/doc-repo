@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { CircleCheck, TriangleAlert } from "lucide-react"
 import { createClient } from "@/lib/supabase/server"
 

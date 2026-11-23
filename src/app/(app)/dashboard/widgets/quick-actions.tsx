@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Building2, ClipboardPlus, FolderPlus, UserPlus } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { hasPerm, type AccessContext } from "@/lib/auth/permissions"

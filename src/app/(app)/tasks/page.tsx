@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { ClipboardCheck, FileUp, Gauge, MessageSquareWarning, PenLine } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { DocumentsTable } from "@/components/documents/documents-table"

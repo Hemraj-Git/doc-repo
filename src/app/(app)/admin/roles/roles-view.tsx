@@ -1,7 +1,7 @@
 "use client"
 
 import { Fragment, useState } from "react"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Check, Lock, Pencil, Plus, Trash2, Users } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"

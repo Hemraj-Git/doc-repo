@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/intent-link"
 
 export function MyKpiEvidence({ data }: { data: { assignments: number; open: number; overdue: number; dueSoon: number } }) {
   const tiles = [

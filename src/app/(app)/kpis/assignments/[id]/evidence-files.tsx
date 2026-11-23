@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useTransition } from "react"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Check, Download, Eye, FolderSearch, Library, Loader2, Paperclip, Search, X } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"

@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { LoginForm } from "./login-form"
 
 export const metadata: Metadata = { title: "Sign in" }

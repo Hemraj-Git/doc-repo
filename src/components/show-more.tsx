@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { ChevronDown } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 

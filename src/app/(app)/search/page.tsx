@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Folder, SearchX } from "lucide-react"
 import { DocumentsTable } from "@/components/documents/documents-table"
 import { PageHeader } from "@/components/page-header"

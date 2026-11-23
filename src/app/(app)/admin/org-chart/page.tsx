@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Network } from "lucide-react"
 import { buttonVariants } from "@/components/ui/button"
 import { PageHeader } from "@/components/page-header"

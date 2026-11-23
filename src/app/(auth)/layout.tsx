@@ -1,6 +1,7 @@
 import Image from "next/image"
 import { BarChart3, FileClock, GitBranch, ShieldCheck } from "lucide-react"
 import { PRODUCT_FULL_NAME, PRODUCT_NAME } from "@/lib/product"
+import { InstituteLogo } from "@/components/institute-logo"
 import { publicInstitute } from "@/lib/verification/site"
 
 const HIGHLIGHTS = [
@@ -59,8 +60,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           />
           {/* The client organisation, from Institute settings */}
           {institute.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- logo from the public branding bucket
-            <img src={institute.logoUrl} alt={institute.name} className="mb-8 h-14 w-auto max-w-full object-contain object-left" />
+            <InstituteLogo src={institute.logoUrl} alt={institute.name} className="mb-8 h-14 w-full max-w-xs" width={320} priority />
           ) : (
             <p className="mb-8 text-lg font-semibold">{institute.name}</p>
           )}

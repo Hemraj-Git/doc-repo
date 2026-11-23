@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { CheckCircle2, SearchX, ShieldAlert, XCircle } from "lucide-react"
 import { formatDate, formatDateTime } from "@/lib/format"
 import { checkCertificate } from "@/lib/verification/slips"

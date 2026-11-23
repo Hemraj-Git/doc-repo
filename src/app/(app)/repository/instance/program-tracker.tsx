@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Badge } from "@/components/ui/badge"
 import { OptionSelect } from "@/components/option-select"
 import type { SeriesPeriod, SeriesRow, TrackerView } from "@/lib/data/instances"

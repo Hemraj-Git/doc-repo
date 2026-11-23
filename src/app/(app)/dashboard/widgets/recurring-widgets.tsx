@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { AlertTriangle, CheckCircle2 } from "lucide-react"
 import type { Compliance } from "@/lib/data/insights"
 import type { SchedulerRun } from "@/lib/data/scheduler"

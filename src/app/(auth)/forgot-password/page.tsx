@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { connection } from "next/server"
 import { ArrowLeft } from "lucide-react"
 import { emailConfigured } from "@/lib/email/mailer"

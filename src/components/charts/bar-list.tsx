@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 
 export type BarDatum = { key: string; label: string; value: number; detail?: string; href?: string }
 

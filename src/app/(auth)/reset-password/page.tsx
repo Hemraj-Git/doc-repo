@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { buttonVariants } from "@/components/ui/button"
 import { ResetPasswordForm } from "./reset-password-form"
 

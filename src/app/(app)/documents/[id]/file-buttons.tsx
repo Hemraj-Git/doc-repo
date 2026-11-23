@@ -1,7 +1,7 @@
 "use client"
 
 import { useTransition } from "react"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Download, Eye, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button, buttonVariants } from "@/components/ui/button"

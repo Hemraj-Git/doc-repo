@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect } from "react"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { CircleAlert, RotateCw } from "lucide-react"
 import { Button, buttonVariants } from "@/components/ui/button"
 

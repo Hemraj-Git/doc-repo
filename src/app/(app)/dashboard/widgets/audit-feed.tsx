@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { ArrowRight } from "lucide-react"
 import { describeAudit, type AuditEntry, type AuditLookups } from "@/lib/audit"
 import { formatDateTime } from "@/lib/format"

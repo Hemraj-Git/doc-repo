@@ -1,4 +1,4 @@
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { ArrowRight } from "lucide-react"
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge"
 import type { DocumentListRow, ReviewTask, TaskCounts } from "@/lib/data/documents"

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
+import Link from "@/components/intent-link"
 import { Building2, MoreHorizontal, Pencil, Plus, Power, PowerOff, Users } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
