@@ -1,6 +1,7 @@
 // Client-safe: turns raw audit rows into readable sentences and links.
 import { PERMISSIONS } from "@/lib/auth/permissions"
 import { STATUS_LABELS, type DocumentStatus } from "@/lib/documents"
+import { FOLDER_ACCESS_LABELS, type FolderAccess } from "@/lib/validation/folder-access"
 
 export type AuditEntry = {
   id: number
@@ -145,6 +146,11 @@ export function describeAudit(e: AuditEntry, l: AuditLookups, { withSubject = tr
       }
 
     case "folder": {
+      if (TRASH_ACTIONS.has(e.action)) {
+        const d = l.departments[str(e.departmentId)]
+        const href = e.action === "restored" ? (d ? `/repository/${d.code}/${str(e.entityId)}` : undefined) : e.action === "trashed" ? "/trash" : undefined
+        return { text: trashText(e), href }
+      }
       const name = str(row.name)
       const ref = str(row.reference_id)
       const d = l.departments[str(row.department_id)]
@@ -161,7 +167,7 @@ export function describeAudit(e: AuditEntry, l: AuditLookups, { withSubject = tr
       const m = e.meta ?? {}
       const folder = quote(str(m.folder)) || "a folder"
       const who = str(m.grantee) || "someone"
-      const level = (v: unknown) => (v === "write" ? "Upload" : "View")
+      const level = (v: unknown) => FOLDER_ACCESS_LABELS[str(v) as FolderAccess] ?? "View"
       if (e.action === "insert") return { text: `Gave ${who} ${level(a.access)} access to ${folder}` }
       if (e.action === "delete") return { text: `Removed the access of ${who} to ${folder}` }
       return changed(b, a, "access") ? { text: `Changed the access of ${who} to ${folder} to ${level(a.access)}` } : null
@@ -379,6 +385,10 @@ export function describeAudit(e: AuditEntry, l: AuditLookups, { withSubject = tr
     case "document_version":
     case "document_review":
     case "document_reviewer": {
+      if (TRASH_ACTIONS.has(e.action)) {
+        const href = e.action === "restored" ? `/documents/${str(e.entityId)}` : e.action === "trashed" ? "/trash" : undefined
+        return { text: trashText(e), href }
+      }
       const docName = l.documents[str(e.entityId)] ?? (e.entityType === "document" ? str(row.name) : "")
       const of = withSubject && docName ? ` of ${quote(docName)}` : ""
       const on = withSubject && docName ? ` on ${quote(docName)}` : ""
@@ -390,6 +400,18 @@ export function describeAudit(e: AuditEntry, l: AuditLookups, { withSubject = tr
     default:
       return null
   }
+}
+
+const TRASH_ACTIONS = new Set(["trashed", "restored", "purged"])
+
+/** Written by the trash functions; the name and reason travel in meta, since the row may be gone. */
+function trashText(e: AuditEntry) {
+  const m = e.meta ?? {}
+  const what = `${m.kind === "folder" ? "folder " : ""}${quote(str(m.name)) || "an item"}`
+  const reason = m.reason ? `: ${quote(str(m.reason))}` : ""
+  if (e.action === "trashed") return `Moved ${what} to the Trash${reason}`
+  if (e.action === "restored") return `Restored ${what} from the Trash`
+  return `Permanently deleted ${what} from the Trash`
 }
 
 const DOC_FIELDS: Record<string, string> = {

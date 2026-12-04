@@ -269,7 +269,7 @@ function WidgetPlaceholder({ widget }: { widget: WidgetDef }) {
 export default async function DashboardPage({ searchParams }: PageProps<"/dashboard">) {
   const ctx = await requireAppContext()
   const { notice } = await searchParams
-  const access: AccessContext = { permissions: ctx.permissions, isHod: ctx.isHod, hasSubordinates: ctx.hasSubordinates }
+  const access: AccessContext = { permissions: ctx.permissions, isHod: ctx.isHod, hasSubordinates: ctx.hasSubordinates, modules: ctx.modules }
 
   return (
     <div className="space-y-8">

@@ -424,7 +424,8 @@ export const getDocument = cache(async (id: string): Promise<DocumentDetail | nu
       comment: string | null
       activated_at: string | null
       decided_at: string | null
-      version: { version_no: number }
+      /** Null when that file is in the Trash. */
+      version: { version_no: number } | null
       reviewer: { id: string; full_name: string }
     }[]
   }
@@ -463,7 +464,9 @@ export const getDocument = cache(async (id: string): Promise<DocumentDetail | nu
         uploadedAt: v.uploaded_at,
         uploadedBy: { id: v.uploader.id, fullName: v.uploader.full_name },
       })),
+    // Steps on a file in the Trash were set aside with it.
     steps: d.steps
+      .filter((s): s is typeof s & { version: { version_no: number } } => s.version !== null)
       .sort((a, b) => b.round - a.round || a.step_order - b.step_order)
       .map((s) => ({
         id: s.id,

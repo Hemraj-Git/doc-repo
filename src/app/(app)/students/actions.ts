@@ -25,6 +25,13 @@ import {
 const BUCKET = "certificates"
 const CERTIFICATE_EXTENSIONS = ["pdf", "jpg", "jpeg", "png", "webp"]
 
+/** Every action here belongs to "Students & certificates", which can be switched off. */
+async function requireStudentsContext() {
+  const ctx = await requireAppContext()
+  if (!ctx.modules.students) throw new Error("Students & certificates is switched off in institute settings.")
+  return ctx
+}
+
 function refresh(studentId?: string) {
   revalidatePath("/students")
   if (studentId) revalidatePath(`/students/${studentId}`)
@@ -35,7 +42,7 @@ function refresh(studentId?: string) {
 // -----------------------------------------------------------------------------
 
 export async function createStudent(input: StudentInput): Promise<ActionResult<{ id: string }>> {
-  await requireAppContext()
+  await requireStudentsContext()
   const parsed = studentSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
 
@@ -47,7 +54,7 @@ export async function createStudent(input: StudentInput): Promise<ActionResult<{
 }
 
 export async function updateStudent(studentId: string, input: StudentInput): Promise<ActionResult> {
-  await requireAppContext()
+  await requireStudentsContext()
   const parsed = studentSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
 
@@ -61,7 +68,7 @@ export async function updateStudent(studentId: string, input: StudentInput): Pro
 
 /** Rows already mapped and checked in the browser; the database re-checks everything, all or nothing. */
 export async function importStudents(rows: Record<string, string | number | null>[]): Promise<ActionResult<{ count: number }>> {
-  await requireAppContext()
+  await requireStudentsContext()
   if (!Array.isArray(rows) || rows.length === 0) return fail("Nothing to import.")
   if (rows.length > 2000) return fail("Import at most 2000 students at a time.")
 
@@ -73,7 +80,7 @@ export async function importStudents(rows: Record<string, string | number | null
 }
 
 export async function logStudentView(studentId: string) {
-  await requireAppContext()
+  await requireStudentsContext()
   const supabase = await createClient()
   await supabase.rpc("log_student_access", { p_student_id: studentId, p_action: "view" })
 }
@@ -94,7 +101,7 @@ export async function requestCertificateUpload(
   fileName: string,
   sizeBytes: number
 ): Promise<ActionResult<{ path: string; token: string; contentType: string }>> {
-  const ctx = await requireAppContext()
+  const ctx = await requireStudentsContext()
   const student = await studentFor(studentId)
   if (!student) return fail("Student not found.")
   if (!canManageCertificates(ctx, student.department_id)) return fail("You do not have permission to upload certificates here.")
@@ -148,7 +155,7 @@ export async function issueCertificate(
 ): Promise<ActionResult<{ id: string }>> {
   const parsed = certificateSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
-  const [ctx, student] = await Promise.all([requireAppContext(), studentFor(studentId)])
+  const [ctx, student] = await Promise.all([requireStudentsContext(), studentFor(studentId)])
   if (!student) return fail("Student not found.")
   if (!upload.path.startsWith(`${student.department_id}/${student.id}/`)) return fail("Invalid upload.")
 
@@ -185,7 +192,7 @@ export async function replaceCertificateFile(
   reason: string,
   upload: { path: string; originalFilename: string }
 ): Promise<ActionResult> {
-  const ctx = await requireAppContext()
+  const ctx = await requireStudentsContext()
   if (!reason.trim()) return fail("Give a reason.", { reason: "Give a reason" })
   const supabase = await createClient()
   const { data: cert } = await supabase.from("certificates").select("id, student_id, department_id").eq("id", certificateId).maybeSingle()
@@ -214,7 +221,7 @@ export async function replaceCertificateFile(
 }
 
 export async function revokeCertificate(certificateId: string, reason: string, replacementNo: string): Promise<ActionResult> {
-  await requireAppContext()
+  await requireStudentsContext()
   if (!reason.trim()) return fail("Give a reason.", { reason: "Give a reason" })
   const supabase = await createClient()
   const { data: cert } = await supabase.from("certificates").select("student_id").eq("id", certificateId).maybeSingle()
@@ -230,7 +237,7 @@ export async function revokeCertificate(certificateId: string, reason: string, r
 
 /** A short-lived link to a certificate file (RLS decides whether the user may see it). */
 export async function getCertificateFileUrl(fileId: string, mode: "view" | "download"): Promise<ActionResult<{ url: string }>> {
-  const ctx = await requireAppContext()
+  const ctx = await requireStudentsContext()
   if (mode === "download" && !hasPerm(ctx, "document.download")) return fail("You do not have permission to download files.")
   const supabase = await createClient()
   const { data: file } = await supabase
@@ -256,7 +263,7 @@ export async function getCertificateFileUrl(fileId: string, mode: "view" | "down
 
 /** QR code (PNG data URL) for the certificate's public verification link. */
 export async function certificateQr(certificateId: string): Promise<ActionResult<{ url: string; dataUrl: string }>> {
-  await requireAppContext()
+  await requireStudentsContext()
   const supabase = await createClient()
   const { data } = await supabase.from("certificates").select("verify_token").eq("id", certificateId).maybeSingle()
   if (!data) return fail("Certificate not found.")
@@ -274,7 +281,7 @@ function typeRow(v: ReturnType<typeof certificateTypeSchema.parse>) {
 }
 
 export async function createCertificateType(input: CertificateTypeInput): Promise<ActionResult> {
-  const ctx = await requireAppContext()
+  const ctx = await requireStudentsContext()
   if (!hasPerm(ctx, "document_type.manage")) return fail("You do not have permission to manage certificate types.")
   const parsed = certificateTypeSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
@@ -286,7 +293,7 @@ export async function createCertificateType(input: CertificateTypeInput): Promis
 }
 
 export async function updateCertificateType(id: string, input: CertificateTypeInput): Promise<ActionResult> {
-  const ctx = await requireAppContext()
+  const ctx = await requireStudentsContext()
   if (!hasPerm(ctx, "document_type.manage")) return fail("You do not have permission to manage certificate types.")
   const parsed = certificateTypeSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)

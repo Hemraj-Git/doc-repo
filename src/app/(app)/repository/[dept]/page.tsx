@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { PageHeader } from "@/components/page-header"
 import { requireNavAccess } from "@/lib/auth/guards"
 import { canCreateDocuments, canManageFolderAccess, canManageFolders } from "@/lib/auth/permissions"
+import { getMyGrantLevels } from "@/lib/data/folder-access"
 import { getRepositoryDepartment, listRepositoryDepartments, listSubfolders } from "@/lib/data/repository"
 import { Breadcrumbs } from "../breadcrumbs"
 import { FolderAccessButton } from "../folder-access-dialog"
@@ -20,8 +21,10 @@ export default async function DepartmentRepositoryPage({ params }: PageProps<"/r
   const [ctx, department, visible] = await Promise.all([requireNavAccess("/repository"), getRepositoryDepartment(dept), listRepositoryDepartments()])
   if (!department) notFound()
 
-  const folders = await listSubfolders(department.rootFolderId)
+  const [folders, levels] = await Promise.all([listSubfolders(department.rootFolderId), getMyGrantLevels([department.rootFolderId])])
   const canManage = canManageFolders(ctx, department.id)
+  // Access shared on the whole department: Create adds folders, Full also deletes them.
+  const level = levels.get(department.rootFolderId) ?? 0
 
   return (
     <div className="space-y-8">
@@ -47,7 +50,9 @@ export default async function DepartmentRepositoryPage({ params }: PageProps<"/r
         folders={folders}
         parent={{ id: department.rootFolderId, level: "root", depth: 0, name: department.name, referenceId: null }}
         departmentCode={department.code}
-        canManage={canManage}
+        canCreate={canManage || level >= 3}
+        canEdit={canManage}
+        canDelete={canManage || level >= 4}
         templateHref={canManage && canCreateDocuments(ctx, department.id) ? `/repository/${department.code}/new-from-template` : undefined}
         emptyText={canManage ? "No folders yet. Create the first one." : "No folders yet."}
       />

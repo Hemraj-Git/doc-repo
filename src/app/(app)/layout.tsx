@@ -30,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     logoUrl: brandingUrl(settings.logoPath),
     shortLogoUrl: brandingUrl(settings.logoShortPath),
   }
-  const access = { permissions: ctx.permissions, isHod: ctx.isHod, hasSubordinates: ctx.hasSubordinates }
+  const access = { permissions: ctx.permissions, isHod: ctx.isHod, hasSubordinates: ctx.hasSubordinates, modules: ctx.modules }
 
   return (
     <SidebarProvider defaultOpen={sidebarOpen}>

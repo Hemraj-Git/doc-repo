@@ -526,3 +526,81 @@ describe("notifications and audit", () => {
     })
   })
 })
+
+describe("Create and Full", () => {
+  const levelOf = (tx, viewer, folder) =>
+    asUser(tx, viewer, (t) => one(t, "select public.my_folder_grant_level($1) as l", [folder])).then((r) => r.l)
+  const newFolder = (tx, actor, parent, name) => /* as the app does: insert, then read back */
+    asUser(tx, actor, (t) => one(t, "insert into public.folders (parent_id, level, name) values ($1, 'sub', $2) returning id", [parent, name])).then((r) => r.id)
+  const newRequirement = (tx, actor, folder) =>
+    asUser(tx, actor, (t) =>
+      one(t, "select public.create_document($1, 'Shared requirement', $2, null, null, $3, false, '{}', null) as id", [folder, docType, actor])
+    ).then((r) => r.id)
+  const trash = (tx, actor, fn, id, reason = null) =>
+    asUser(tx, actor, (t) => one(t, `select public.${fn}($1, $2) as id`, [id, reason])).then((r) => r.id)
+
+  test("each level includes the ones before it; existing upload checks see Create and Full as Upload", async () => {
+    await db.transaction(async (tx) => {
+      for (const [level, n] of [["read", 1], ["write", 2], ["create", 3], ["manage", 4]]) {
+        await grant(tx, u.admin, f.lessons, { user: u.engStaff }, level)
+        assert.equal(await levelOf(tx, u.engStaff, f.sem1), n)
+        assert.equal(await accessOf(tx, u.engStaff, f.lessons), n >= 2 ? "write" : "read")
+      }
+      await tx.rollback()
+    })
+  })
+
+  test("Create makes sub-folders and requirements inside the shared folder only; Upload can't", async () => {
+    await db.transaction(async (tx) => {
+      await grant(tx, u.admin, f.lessons, { user: u.engStaff }, "write")
+      await expectErrorInTx(tx, () => newFolder(tx, u.engStaff, f.lessons, "Week 1"), /row-level security/)
+      await expectErrorInTx(tx, () => newRequirement(tx, u.engStaff, f.lessons), /permission to create documents/)
+
+      await grant(tx, u.admin, f.lessons, { user: u.engStaff }, "create")
+      const week = await newFolder(tx, u.engStaff, f.lessons, "Week 1")
+      assert.equal(await canSeeFolder(tx, u.engStaff, week), true)
+      const req = await newRequirement(tx, u.engStaff, week)
+      assert.equal(await canSeeDoc(tx, u.engStaff, req), true)
+      // Not beside the shared folder, nor documents elsewhere in the department.
+      await expectErrorInTx(tx, () => newFolder(tx, u.engStaff, f.exams, "Elsewhere"), /row-level security/)
+      await expectErrorInTx(tx, () => newRequirement(tx, u.engStaff, f.exams), /not found|permission/)
+      // Create doesn't delete.
+      await expectErrorInTx(tx, () => trash(tx, u.engStaff, "trash_folder", week), /permission to delete/)
+      await tx.rollback()
+    })
+  })
+
+  test("Full deletes documents and sub-folders inside the shared folder, but not the folder itself", async () => {
+    await db.transaction(async (tx) => {
+      const docId = await directUpload(tx, u.hod, f.sem1)
+      await grant(tx, u.admin, f.lessons, { user: u.engStaff }, "create")
+      await expectErrorInTx(tx, () => trash(tx, u.engStaff, "trash_document", docId, "x"), /permission to delete/)
+
+      await grant(tx, u.admin, f.lessons, { user: u.engStaff }, "manage")
+      await expectErrorInTx(tx, () => trash(tx, u.engStaff, "trash_document", docId), /Give a reason/)
+      const item = await trash(tx, u.engStaff, "trash_document", docId, "Duplicate")
+      assert.equal(await canSeeDoc(tx, u.hod, docId), false)
+      await asUser(tx, u.engStaff, (t) => t.query("select public.restore_trash_item($1)", [item]))
+
+      await trash(tx, u.engStaff, "trash_folder", f.sem1, "Old term")
+      assert.equal(await canSeeFolder(tx, u.hod, f.sem1), false)
+      await expectErrorInTx(tx, () => trash(tx, u.engStaff, "trash_folder", f.lessons, "x"), /permission to delete/)
+      // Full doesn't empty the Trash.
+      await expectErrorInTx(
+        tx,
+        () => asUser(tx, u.engStaff, (t) => t.query("select public.purge_trash_item($1)", [item])),
+        /no longer in the Trash|Only people/
+      )
+      await tx.rollback()
+    })
+  })
+
+  test("the notice says what the level allows", async () => {
+    await db.transaction(async (tx) => {
+      await grant(tx, u.admin, f.lessons, { user: u.engStaff }, "manage")
+      const n = await one(tx, "select body from public.notifications where user_id = $1 and type = 'folder_shared' order by created_at desc limit 1", [u.engStaff])
+      assert.match(n.body, /create folders and requirements, and delete/)
+      await tx.rollback()
+    })
+  })
+})

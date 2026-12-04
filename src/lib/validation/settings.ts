@@ -46,3 +46,23 @@ export function academicYearSummary(startMonth: number) {
     semester2: `${m(6)} – ${m(11)}`,
   }
 }
+
+export const trashSettingsSchema = z.object({
+  deleteWindowHours: z
+    .number({ error: "Enter a number of hours" })
+    .int("Whole hours only")
+    .min(0, "0 or more")
+    .max(720, "At most 720 hours (30 days)"),
+  trashRetentionDays: z
+    .number({ error: "Enter a number of days" })
+    .int("Whole days only")
+    .min(1, "At least 1 day")
+    .max(365, "At most 365 days"),
+})
+export type TrashSettingsInput = z.input<typeof trashSettingsSchema>
+
+/** "24 hours" → "1 day", for messages. */
+export function formatHours(hours: number) {
+  if (hours > 0 && hours % 24 === 0) return hours === 24 ? "1 day" : `${hours / 24} days`
+  return hours === 1 ? "1 hour" : `${hours} hours`
+}

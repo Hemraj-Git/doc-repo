@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { fail, fromDbError, invalid, ok, type ActionResult } from "@/lib/actions"
 import { canManageFolderAccess, canManageFolders } from "@/lib/auth/permissions"
 import { requireAppContext } from "@/lib/auth/session"
-import { getFolderGrants, listGroupOptions, type FolderGrant, type InheritedGrant } from "@/lib/data/folder-access"
+import { getFolderGrants, getMyGrantLevels, listGroupOptions, type FolderGrant, type InheritedGrant } from "@/lib/data/folder-access"
 import { listDepartments, listPeoplePicker } from "@/lib/data/org"
 import { createClient } from "@/lib/supabase/server"
 import { folderGrantSchema, type FolderGrantInput } from "@/lib/validation/folder-access"
@@ -63,9 +63,10 @@ export async function createFolder(parentId: string, input: FolderInput): Promis
   const parsed = folderSchema.safeParse(input)
   if (!parsed.success) return invalid(parsed.error)
 
-  const parent = await loadFolder(parentId)
+  const [parent, levels] = await Promise.all([loadFolder(parentId), getMyGrantLevels([parentId])])
   if (!parent) return fail("Parent folder not found.")
-  if (!canManageFolders(ctx, parent.department_id)) return fail(NO_PERMISSION)
+  // Department rights, or Create (or Full) access shared on the parent folder.
+  if (!canManageFolders(ctx, parent.department_id) && (levels.get(parentId) ?? 0) < 3) return fail(NO_PERMISSION)
   if (parent.level !== "root" && !parent.allow_subfolders) return fail(`“${parent.name}” does not allow sub-folders.`)
   if (parent.depth >= 8) return fail("Folders can be nested at most 8 levels deep.")
 
@@ -121,17 +122,42 @@ export async function updateFolder(folderId: string, input: FolderInput): Promis
   return ok()
 }
 
-export async function deleteFolder(folderId: string): Promise<ActionResult> {
-  const ctx = await requireAppContext()
+/** What deleting a folder would take with it: live files and sub-folders, as far as the user can see. */
+export async function previewFolderDelete(folderId: string): Promise<ActionResult<{ files: number; folders: number }>> {
+  await requireAppContext()
   const folder = await loadFolder(folderId)
   if (!folder || folder.level === "root") return fail("Folder not found.")
-  if (!canManageFolders(ctx, folder.department_id)) return fail(NO_PERMISSION)
 
   const supabase = await createClient()
-  const { error } = await supabase.from("folders").delete().eq("id", folderId)
+  const { data: all, error } = await supabase.from("folders").select("id, parent_id").eq("department_id", folder.department_id)
   if (error) return fromDbError(error)
+  const children = new Map<string, string[]>()
+  for (const f of (all ?? []) as { id: string; parent_id: string | null }[]) {
+    if (f.parent_id) children.set(f.parent_id, [...(children.get(f.parent_id) ?? []), f.id])
+  }
+  const subtree = [folderId]
+  for (let i = 0; i < subtree.length; i++) subtree.push(...(children.get(subtree[i]!) ?? []))
+
+  const { count, error: countError } = await supabase
+    .from("documents")
+    .select("id", { count: "exact", head: true })
+    .in("folder_id", subtree)
+  if (countError) return fromDbError(countError)
+  return ok({ files: count ?? 0, folders: subtree.length - 1 })
+}
+
+/** Moves the folder, its sub-folders and their documents to the Trash. The database checks who may. */
+export async function deleteFolder(folderId: string, reason: string): Promise<ActionResult> {
+  await requireAppContext()
+  const text = reason.trim()
+  if (text.length > 500) return fail("At most 500 characters.", { reason: "At most 500 characters" })
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("trash_folder", { p_folder_id: folderId, p_reason: text || null })
+  if (error) return /Give a reason/.test(error.message) ? fail("Give a reason.", { reason: "Give a reason" }) : fromDbError(error)
 
   refreshRepository()
+  revalidatePath("/trash")
   return ok()
 }
 

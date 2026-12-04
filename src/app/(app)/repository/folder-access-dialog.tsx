@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, useTransition } from "react"
+import { Fragment, useCallback, useEffect, useState, useTransition } from "react"
 import { Building2, Loader2, Plus, ShieldCheck, User, UsersRound, X } from "lucide-react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { OptionSelect } from "@/components/option-select"
 import { PersonCombobox } from "@/components/person-combobox"
 import type { FolderGrant } from "@/lib/data/folder-access"
-import { FOLDER_ACCESS_LABELS, type FolderAccess, type GranteeKind } from "@/lib/validation/folder-access"
+import { FOLDER_ACCESS_HINTS, FOLDER_ACCESS_LABELS, type FolderAccess, type GranteeKind } from "@/lib/validation/folder-access"
 import { cn } from "@/lib/utils"
 import { loadFolderAccess, removeFolderAccess, setFolderAccess, type FolderAccessView } from "./actions"
 
@@ -72,9 +72,17 @@ function AccessPanel({ folder }: { folder: { id: string; name: string } }) {
       <DialogHeader>
         <DialogTitle>Manage access: {folder.name}</DialogTitle>
         <DialogDescription>
-          View lets people see and open the files. Upload also lets them add files. Access includes all sub-folders. Department heads and admins always have access.
+          Access includes all sub-folders. Department heads and admins always have access.
         </DialogDescription>
       </DialogHeader>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border bg-muted/30 p-3 text-xs">
+        {ACCESS_OPTIONS.map((o) => (
+          <Fragment key={o.value}>
+            <dt className="font-medium">{o.label}</dt>
+            <dd className="text-muted-foreground">{FOLDER_ACCESS_HINTS[o.value]}</dd>
+          </Fragment>
+        ))}
+      </dl>
 
       {loadError && <p className="text-sm text-destructive">{loadError}</p>}
       {!view && !loadError && (

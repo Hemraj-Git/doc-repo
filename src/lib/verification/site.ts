@@ -1,5 +1,6 @@
 import "server-only"
 import { createHmac } from "node:crypto"
+import { cache } from "react"
 import { headers } from "next/headers"
 import { createAdminClient } from "@/lib/supabase/admin"
 
@@ -49,17 +50,31 @@ export function hashIp(ip: string | null) {
   return createHmac("sha256", salt).update(ip ?? "unknown").digest("hex")
 }
 
-export type PublicInstitute = { name: string; address: string | null; contactEmail: string | null; logoUrl: string | null }
+export type PublicInstitute = {
+  name: string
+  address: string | null
+  contactEmail: string | null
+  logoUrl: string | null
+  /** "Students & certificates" is on; the public pages exist only then. */
+  studentsEnabled: boolean
+}
 
-/** Institute branding for the public pages (no sign-in needed). */
-export async function publicInstitute(): Promise<PublicInstitute> {
+/** Institute branding for the public pages (no sign-in needed). Cached per request. */
+export const publicInstitute = cache(async (): Promise<PublicInstitute> => {
   const admin = createAdminClient()
   const { data } = await admin.rpc("public_institute")
-  const i = (data ?? {}) as { name?: string; address?: string | null; contact_email?: string | null; logo_path?: string | null }
+  const i = (data ?? {}) as {
+    name?: string
+    address?: string | null
+    contact_email?: string | null
+    logo_path?: string | null
+    students_enabled?: boolean
+  }
   return {
     name: i.name ?? "Marine Institute",
     address: i.address ?? null,
     contactEmail: i.contact_email ?? null,
     logoUrl: i.logo_path ? admin.storage.from("branding").getPublicUrl(i.logo_path).data.publicUrl : null,
+    studentsEnabled: i.students_enabled ?? true,
   }
-}
+})

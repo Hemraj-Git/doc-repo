@@ -7,7 +7,12 @@ import { hasPerm } from "@/lib/auth/permissions"
 import { requireAppContext } from "@/lib/auth/session"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
-import { instituteSettingsSchema, type InstituteSettingsInput } from "@/lib/validation/settings"
+import {
+  instituteSettingsSchema,
+  trashSettingsSchema,
+  type InstituteSettingsInput,
+  type TrashSettingsInput,
+} from "@/lib/validation/settings"
 
 export async function updateInstituteSettings(input: InstituteSettingsInput): Promise<ActionResult> {
   const ctx = await requireAppContext()
@@ -28,6 +33,44 @@ export async function updateInstituteSettings(input: InstituteSettingsInput): Pr
       },
       { count: "exact" }
     )
+    .eq("id", true)
+  if (error) return fromDbError(error)
+  if (!count) return fail("Settings could not be saved.")
+
+  revalidatePath("/", "layout")
+  return ok()
+}
+
+export async function updateTrashSettings(input: TrashSettingsInput): Promise<ActionResult> {
+  const ctx = await requireAppContext()
+  if (!hasPerm(ctx, "settings.manage")) return fail("You do not have permission to change institute settings.")
+  const parsed = trashSettingsSchema.safeParse(input)
+  if (!parsed.success) return invalid(parsed.error)
+
+  const supabase = await createClient()
+  const { error, count } = await supabase
+    .from("institute_settings")
+    .update(
+      { upload_delete_window_hours: parsed.data.deleteWindowHours, trash_retention_days: parsed.data.trashRetentionDays },
+      { count: "exact" }
+    )
+    .eq("id", true)
+  if (error) return fromDbError(error)
+  if (!count) return fail("Settings could not be saved.")
+
+  revalidatePath("/admin/settings")
+  return ok()
+}
+
+/** Turns "Students & certificates" on or off. Records are kept either way. */
+export async function setStudentsEnabled(enabled: boolean): Promise<ActionResult> {
+  const ctx = await requireAppContext()
+  if (!hasPerm(ctx, "settings.manage")) return fail("You do not have permission to change institute settings.")
+
+  const supabase = await createClient()
+  const { error, count } = await supabase
+    .from("institute_settings")
+    .update({ students_enabled: enabled }, { count: "exact" })
     .eq("id", true)
   if (error) return fromDbError(error)
   if (!count) return fail("Settings could not be saved.")

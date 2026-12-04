@@ -5,10 +5,9 @@ import { publicInstitute, siteUrl } from "@/lib/verification/site"
 
 export async function GET(_request: Request, { params }: RouteContext<"/verify/slip/[token]/pdf">) {
   const { token } = await params
-  const slip = await getSlip(token)
-  if (!slip) return new NextResponse("Not found", { status: 404 })
+  const [slip, institute, base] = await Promise.all([getSlip(token), publicInstitute(), siteUrl()])
+  if (!slip || !institute.studentsEnabled) return new NextResponse("Not found", { status: 404 })
 
-  const [institute, base] = await Promise.all([publicInstitute(), siteUrl()])
   const pdf = await buildSlipPdf(slip, institute, `${base}/verify/slip/${token}`)
   return new NextResponse(Buffer.from(pdf), {
     headers: {

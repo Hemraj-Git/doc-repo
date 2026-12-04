@@ -8,9 +8,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge"
 import { canCreateDocuments, hasPerm } from "@/lib/auth/permissions"
 import { requireAppContext } from "@/lib/auth/session"
-import { getDocument, getDocumentActivity, type ReviewStepRow } from "@/lib/data/documents"
+import { getDocument, getDocumentActivity, type DocumentDetail, type ReviewStepRow } from "@/lib/data/documents"
+import { getMyGrantLevels } from "@/lib/data/folder-access"
 import { listPeoplePicker } from "@/lib/data/org"
 import { listDocumentTypes, listRepositoryDepartments } from "@/lib/data/repository"
+import { getInstituteSettings } from "@/lib/data/settings"
 import { REVIEW_STATE_LABELS } from "@/lib/documents"
 import { FORMAT_LABELS, formatBytes } from "@/lib/files"
 import { formatDate, formatDateTime } from "@/lib/format"
@@ -18,6 +20,7 @@ import { cn } from "@/lib/utils"
 import { Breadcrumbs, type Crumb } from "../../repository/breadcrumbs"
 import { CopyReference } from "../../repository/copy-reference"
 import { ActivityList } from "./activity-list"
+import { DeleteControls, type DeleteOption } from "./delete-controls"
 import { EditDocumentButton } from "./edit-document-button"
 import { FileButtons } from "./file-buttons"
 import { NotApplicableControls } from "./not-applicable-controls"
@@ -57,12 +60,16 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
   const canMark = (isOpen || (doc.isDirect && doc.status === "approved")) && (isUploader || canManage)
   const canReopen = doc.status === "not_applicable" && canManage
 
-  const [activity, visibleDepartments, documentTypes, people] = await Promise.all([
+  const [activity, visibleDepartments, documentTypes, people, settings, levels] = await Promise.all([
     getDocumentActivity(doc.id),
     listRepositoryDepartments(),
     canManage ? listDocumentTypes() : Promise.resolve([]),
     canManage ? listPeoplePicker() : Promise.resolve([]),
+    getInstituteSettings(),
+    getMyGrantLevels([doc.folder.id]),
   ])
+  const canDeleteAny = hasPerm(ctx, "document.delete") || (levels.get(doc.folder.id) ?? 0) >= 4
+  const deleting = deleteOptions(doc, me, settings.uploadDeleteWindowHours, canDeleteAny)
   const canBrowseDept = visibleDepartments.some((d) => d.id === doc.department.id)
 
   const crumbs: Crumb[] = doc.kpi
@@ -117,9 +124,16 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
               {doc.description && <p className="max-w-3xl text-sm whitespace-pre-wrap">{doc.description}</p>}
             </div>
           </div>
-          {(canManage || canMark) && (
+          {(canManage || canMark || deleting.document || deleting.file) && (
             <div className="flex flex-wrap gap-2">
               <NotApplicableControls documentId={doc.id} canMark={canMark} canReopen={canReopen} />
+              <DeleteControls
+                documentId={doc.id}
+                documentName={doc.name}
+                retentionDays={settings.trashRetentionDays}
+                document={deleting.document}
+                file={deleting.file}
+              />
               {canManage && (
             <EditDocumentButton
               documentTypes={documentTypes}
@@ -361,6 +375,52 @@ export default async function DocumentPage({ params }: PageProps<"/documents/[id
       </div>
     </div>
   )
+}
+
+type FileDeleteOption = DeleteOption & { versionId: string; versionNo: number; fileName: string; revertsTo: string }
+
+/**
+ * What the signed-in person may delete here, mirroring trash_document() and trash_version():
+ * people with document.delete or Full folder access, any time; uploaders, their own file
+ * within the window and before a reviewer acts. Program, recurring and KPI documents stay.
+ */
+function deleteOptions(doc: DocumentDetail, me: string, windowHours: number, admin: boolean) {
+  const decided = (versionNo?: number) =>
+    doc.steps.some(
+      (s) => (versionNo === undefined || s.versionNo === versionNo) && (s.state === "approved" || s.state === "rejected")
+    )
+  const until = (since: string) => {
+    if (windowHours <= 0) return null
+    const end = new Date(new Date(since).getTime() + windowHours * 3_600_000)
+    return end > new Date() ? end.toISOString() : null
+  }
+
+  let document: DeleteOption | null = null
+  if (!doc.kpi && !doc.series && !doc.instanceName) {
+    const own = doc.isDirect && doc.uploader.id === me
+    const ownUntil = own && !decided() ? until(doc.createdAt) : null
+    if (admin) document = { reasonRequired: !own, until: null }
+    else if (ownUntil) document = { reasonRequired: false, until: ownUntil }
+  }
+
+  const latest = doc.versions[0]
+  let file: FileDeleteOption | null = null
+  if (latest && !doc.kpi && doc.status !== "not_applicable" && !(doc.isDirect && doc.versions.length === 1)) {
+    const previous = doc.versions[1]
+    const base = {
+      versionId: latest.id,
+      versionNo: latest.versionNo,
+      fileName: latest.originalFilename,
+      revertsTo: previous
+        ? `The document goes back to version ${previous.versionNo}.`
+        : "The document goes back to waiting for an upload.",
+    }
+    const own = doc.uploader.id === me && latest.uploadedBy.id === me
+    const ownUntil = own && !decided(latest.versionNo) ? until(latest.uploadedAt) : null
+    if (admin) file = { ...base, reasonRequired: !own, until: null }
+    else if (ownUntil) file = { ...base, reasonRequired: false, until: ownUntil }
+  }
+  return { document, file }
 }
 
 function PersonLine({ label, name, detail, you }: { label: string; name: string; detail?: string; you?: boolean }) {

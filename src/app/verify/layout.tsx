@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { notFound } from "next/navigation"
 import Link from "@/components/intent-link"
 import { ShieldCheck } from "lucide-react"
 import { InstituteLogo } from "@/components/institute-logo"
@@ -15,6 +16,8 @@ export const metadata: Metadata = {
 /** Public, sign-in-free pages: branding only, no app navigation. */
 export default async function VerifyLayout({ children }: { children: React.ReactNode }) {
   const institute = await publicInstitute()
+  // Switched off in institute settings: the public pages don't exist.
+  if (!institute.studentsEnabled) notFound()
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <header className="border-b bg-card">

@@ -37,7 +37,7 @@ export default async function SharedPage({ searchParams }: PageProps<"/shared">)
                     <span className="block truncate font-medium">{f.name}</span>
                     <span className="block truncate text-xs text-muted-foreground">{f.departmentName}</span>
                   </span>
-                  <Badge variant="outline">{f.canUpload ? "Upload" : "View"}</Badge>
+                  <Badge variant="outline">{f.accessLabel}</Badge>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
                 </Link>
               </li>

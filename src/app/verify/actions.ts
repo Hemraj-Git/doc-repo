@@ -3,7 +3,7 @@
 import { z } from "zod"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { VERIFICATION_PURPOSES } from "@/lib/students"
-import { hashIp, requestMeta, verifyTurnstile } from "@/lib/verification/site"
+import { hashIp, publicInstitute, requestMeta, verifyTurnstile } from "@/lib/verification/site"
 import type { VerificationResult, VerificationSnapshot } from "@/lib/verification/types"
 
 const schema = z.object({
@@ -29,6 +29,7 @@ export async function verifyCertificate(input: VerifyInput): Promise<Response> {
     return { ok: false, error: "Please correct the highlighted fields.", fieldErrors }
   }
   const v = parsed.data
+  if (!(await publicInstitute()).studentsEnabled) return { ok: false, error: "Certificate verification is not available." }
   const { ip, userAgent } = await requestMeta()
   const captchaOk = await verifyTurnstile(v.captchaToken, ip)
 

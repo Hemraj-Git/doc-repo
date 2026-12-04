@@ -3,7 +3,6 @@
 import { useState } from "react"
 import Link from "@/components/intent-link"
 import { Folder, FolderTree, LayoutTemplate, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react"
-import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -14,10 +13,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { ConfirmDialog } from "@/components/confirm-dialog"
 import type { FolderRow } from "@/lib/data/repository"
 import { formatDate } from "@/lib/format"
-import { deleteFolder } from "./actions"
+import { FolderDeleteDialog } from "./folder-delete-dialog"
 import { FolderDialog, type FolderDialogMode, type FolderParent } from "./folder-dialog"
 import { EmptyState } from "@/components/empty-state"
 
@@ -27,16 +25,22 @@ type Props = {
   /** Where new folders are created. */
   parent: FolderParent
   departmentCode: string
-  canManage: boolean
+  /** New folders here: department rights, or Create access on this folder. */
+  canCreate: boolean
+  /** Edit folders here: department rights only. */
+  canEdit: boolean
+  /** Delete (to the Trash) folders here: department rights, or Full access on this folder. */
+  canDelete: boolean
   emptyText: string
   /** Link to the "New from template" wizard for this folder, when the user may use it. */
   templateHref?: string
 }
 
-export function FolderList({ title, folders, parent, departmentCode, canManage, emptyText, templateHref }: Props) {
+export function FolderList({ title, folders, parent, departmentCode, canCreate, canEdit, canDelete, emptyText, templateHref }: Props) {
   const [dialog, setDialog] = useState<FolderDialogMode | null>(null)
   const [deleting, setDeleting] = useState<FolderRow | null>(null)
   const isChildLevel = parent.level === "root"
+  const hasActions = canEdit || canDelete
 
   return (
     <section className="space-y-3">
@@ -44,7 +48,7 @@ export function FolderList({ title, folders, parent, departmentCode, canManage, 
         <h2 className="section-heading">
           {title} <span className="tabular-nums">({folders.length})</span>
         </h2>
-        {canManage && (
+        {canCreate && (
           <div className="flex gap-2">
             {templateHref && (
               <Link href={templateHref} className={buttonVariants({ size: "sm", variant: "outline" })}>
@@ -71,7 +75,7 @@ export function FolderList({ title, folders, parent, departmentCode, canManage, 
                 <TableHead>Reference ID</TableHead>
                 <TableHead>Sub-folders</TableHead>
                 <TableHead>Created</TableHead>
-                {canManage && (
+                {hasActions && (
                   <TableHead className="w-10">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -109,7 +113,7 @@ export function FolderList({ title, folders, parent, departmentCode, canManage, 
                     {formatDate(f.createdAt)}
                     {f.createdBy && <div>{f.createdBy.fullName}</div>}
                   </TableCell>
-                  {canManage && (
+                  {hasActions && (
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger
@@ -118,15 +122,19 @@ export function FolderList({ title, folders, parent, departmentCode, canManage, 
                           <MoreHorizontal />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => setDialog({ kind: "edit", folder: f, parentReferenceId: parent.referenceId })}
-                          >
-                            <Pencil /> Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(f)}>
-                            <Trash2 /> Delete
-                          </DropdownMenuItem>
+                          {canEdit && (
+                            <DropdownMenuItem
+                              onClick={() => setDialog({ kind: "edit", folder: f, parentReferenceId: parent.referenceId })}
+                            >
+                              <Pencil /> Edit
+                            </DropdownMenuItem>
+                          )}
+                          {canEdit && canDelete && <DropdownMenuSeparator />}
+                          {canDelete && (
+                            <DropdownMenuItem variant="destructive" onClick={() => setDeleting(f)}>
+                              <Trash2 /> Delete
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -139,23 +147,7 @@ export function FolderList({ title, folders, parent, departmentCode, canManage, 
       )}
 
       <FolderDialog mode={dialog} onClose={() => setDialog(null)} />
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => !open && setDeleting(null)}
-        title={`Delete “${deleting?.name}”?`}
-        description="Only empty folders can be deleted. Its Reference ID becomes available again. This is recorded in the audit log."
-        confirmLabel="Delete folder"
-        destructive
-        onConfirm={async () => {
-          if (!deleting) return
-          const result = await deleteFolder(deleting.id)
-          if (!result.ok) {
-            toast.error(result.error)
-            return false
-          }
-          toast.success(`“${deleting.name}” deleted`)
-        }}
-      />
+      <FolderDeleteDialog folder={deleting} onClose={() => setDeleting(null)} />
     </section>
   )
 }

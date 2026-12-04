@@ -34,11 +34,27 @@ export const PERMISSIONS = [
 
 export type Permission = (typeof PERMISSIONS)[number]
 
+/** Optional features, switched in institute settings. */
+export type Modules = { students: boolean }
+
+/** The permissions that belong to "Students & certificates" (its "Students" category). */
+export const STUDENT_PERMISSIONS: readonly Permission[] = [
+  "student.view.own_dept",
+  "student.view.all",
+  "student.manage.own_dept",
+  "student.manage.any_dept",
+  "certificate.manage.own_dept",
+  "certificate.manage.any_dept",
+  "verification.view_log",
+]
+
 /** The serialisable subset of the session used to decide what to show. */
 export type AccessContext = {
+  /** With a feature switched off, its permissions are left out. */
   permissions: readonly string[]
   isHod: boolean
   hasSubordinates: boolean
+  modules: Modules
 }
 
 export function hasPerm(ctx: AccessContext, ...anyOf: Permission[]) {

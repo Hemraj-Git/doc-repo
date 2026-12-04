@@ -18,6 +18,7 @@ import {
   Settings,
   ShieldCheck,
   Tags,
+  Trash2,
   Users,
   UsersRound,
   type LucideIcon,
@@ -55,6 +56,7 @@ export const NAV: NavGroup[] = [
         visible: (c) => c.isHod || c.hasSubordinates,
       },
       { title: "Shared with me", href: "/shared", icon: Share2 },
+      { title: "Trash", href: "/trash", icon: Trash2 },
       {
         title: "Requirements",
         href: "/requirements",
@@ -110,7 +112,7 @@ export const NAV: NavGroup[] = [
         title: "Certificate Types",
         href: "/admin/certificate-types",
         icon: Award,
-        visible: (c) => hasPerm(c, "document_type.manage"),
+        visible: (c) => c.modules.students && hasPerm(c, "document_type.manage"),
       },
       {
         title: "Verification Log",

@@ -1,7 +1,17 @@
 import { z } from "zod"
 
-export const FOLDER_ACCESS_LABELS = { read: "View", write: "Upload" } as const
+/** Each level includes the ones before it. */
+export const FOLDER_ACCESS_LABELS = { read: "View", write: "Upload", create: "Create", manage: "Full" } as const
 export type FolderAccess = keyof typeof FOLDER_ACCESS_LABELS
+
+export const FOLDER_ACCESS_HINTS: Record<FolderAccess, string> = {
+  read: "See and open the files",
+  write: "Also add files",
+  create: "Also make sub-folders and requirements",
+  manage: "Also delete files and sub-folders (to the Trash)",
+}
+
+export const FOLDER_ACCESS_VALUES = Object.keys(FOLDER_ACCESS_LABELS) as [FolderAccess, ...FolderAccess[]]
 
 export const GRANTEE_KINDS = ["user", "department", "group"] as const
 export type GranteeKind = (typeof GRANTEE_KINDS)[number]
@@ -9,7 +19,7 @@ export type GranteeKind = (typeof GRANTEE_KINDS)[number]
 export const folderGrantSchema = z.object({
   kind: z.enum(GRANTEE_KINDS),
   granteeId: z.uuid("Choose who gets access"),
-  access: z.enum(["read", "write"]),
+  access: z.enum(FOLDER_ACCESS_VALUES),
 })
 export type FolderGrantInput = z.input<typeof folderGrantSchema>
 

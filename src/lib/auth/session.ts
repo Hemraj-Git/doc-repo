@@ -2,7 +2,7 @@ import "server-only"
 import { cache } from "react"
 import { redirect } from "next/navigation"
 import { createClient } from "@/lib/supabase/server"
-import type { AccessContext } from "@/lib/auth/permissions"
+import { STUDENT_PERMISSIONS, type AccessContext } from "@/lib/auth/permissions"
 
 export type AppContext = AccessContext & {
   user: {
@@ -33,6 +33,8 @@ type MyContextRow = {
   has_subordinates: boolean
   roles: { id: string; name: string; system_key: string | null }[]
   permissions: string[]
+  /** Missing before the modules migration: everything on. */
+  modules?: { students?: boolean }
 }
 
 /**
@@ -50,6 +52,7 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
   if (!data) return null
 
   const row = data as MyContextRow
+  const modules = { students: row.modules?.students ?? true }
   return {
     user: {
       id: row.profile.id,
@@ -64,7 +67,9 @@ export const getAppContext = cache(async (): Promise<AppContext | null> => {
     isHod: row.is_hod,
     hasSubordinates: row.has_subordinates,
     roles: row.roles.map((r) => ({ id: r.id, name: r.name, systemKey: r.system_key })),
-    permissions: row.permissions,
+    // A switched-off feature hides everything its permissions would show.
+    permissions: modules.students ? row.permissions : row.permissions.filter((p) => !(STUDENT_PERMISSIONS as readonly string[]).includes(p)),
+    modules,
   }
 })
 

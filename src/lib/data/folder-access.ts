@@ -102,6 +102,8 @@ export type SharedFolder = {
   href: string
   departmentName: string
   canUpload: boolean
+  /** View, Upload, Create or Full. */
+  accessLabel: string
 }
 
 /** Folders shared with the signed-in user, for "Shared with me". */
@@ -109,6 +111,8 @@ export async function listMySharedFolders(): Promise<SharedFolder[]> {
   const supabase = await createClient()
   const { data, error } = await supabase.rpc("my_shared_folders")
   if (error) throw new Error(`Could not load shared folders: ${error.message}`)
+  const rows = (data ?? []) as { folder_id: string }[]
+  const levels = await getMyGrantLevels(rows.map((r) => r.folder_id))
   return (
     (data ?? []) as {
       folder_id: string
@@ -126,8 +130,11 @@ export async function listMySharedFolders(): Promise<SharedFolder[]> {
     href: f.level === "root" ? `/repository/${f.department_code}` : `/repository/${f.department_code}/${f.folder_id}`,
     departmentName: f.department_name,
     canUpload: f.can_write,
+    accessLabel: LEVEL_LABELS[levels.get(f.folder_id) ?? (f.can_write ? 2 : 1)] ?? "View",
   }))
 }
+
+const LEVEL_LABELS: Record<number, string> = { 1: "View", 2: "Upload", 3: "Create", 4: "Full" }
 
 export type GroupMember = { id: string; fullName: string; hint: string | null; isActive: boolean }
 export type GroupFolder = { id: string; name: string; href: string | null; access: FolderAccess }
@@ -197,4 +204,15 @@ export async function listGroupOptions(): Promise<{ value: string; label: string
     const n = g.members[0]?.count ?? 0
     return { value: g.id, label: g.name, hint: `${n} ${n === 1 ? "person" : "people"}` }
   })
+}
+
+/** The signed-in user's grant level on each folder: 1 View, 2 Upload, 3 Create, 4 Full. Missing = none. */
+export async function getMyGrantLevels(folderIds: string[]): Promise<Map<string, number>> {
+  const ids = [...new Set(folderIds.filter(Boolean))]
+  if (ids.length === 0) return new Map()
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("my_folder_grant_levels", { p_folder_ids: ids })
+  // Before the access-levels migration the function is missing: treat as no grants.
+  if (error) return new Map()
+  return new Map(((data ?? []) as { folder_id: string; level: number }[]).map((r) => [r.folder_id, r.level]))
 }

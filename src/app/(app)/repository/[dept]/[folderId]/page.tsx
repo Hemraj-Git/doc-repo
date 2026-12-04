@@ -10,6 +10,7 @@ import {
   listRepositoryDepartments,
   listSubfolders,
 } from "@/lib/data/repository"
+import { getMyGrantLevels } from "@/lib/data/folder-access"
 import { formatDateTime } from "@/lib/format"
 import { Breadcrumbs, type Crumb } from "../../breadcrumbs"
 import { CopyReference } from "../../copy-reference"
@@ -29,12 +30,15 @@ export default async function FolderPage({ params }: PageProps<"/repository/[dep
   const [ctx, department, folder] = await Promise.all([requireNavAccess("/repository"), getRepositoryDepartment(dept), getFolder(folderId)])
   if (!department || !folder || folder.level === "root" || folder.departmentId !== department.id) notFound()
 
-  const [ancestors, subfolders, visible] = await Promise.all([
+  const [ancestors, subfolders, visible, levels] = await Promise.all([
     folderAncestors(folder.id),
     folder.allowSubfolders ? listSubfolders(folder.id) : Promise.resolve([]),
     listRepositoryDepartments(),
+    getMyGrantLevels([folder.id]),
   ])
   const canManage = canManageFolders(ctx, department.id)
+  // Access shared on this folder: Create adds sub-folders, Full also deletes them.
+  const level = levels.get(folder.id) ?? 0
 
   const crumbs: Crumb[] = [
     ...(visible.length > 1 ? [{ label: "Repository", href: "/repository" }] : []),
@@ -82,7 +86,9 @@ export default async function FolderPage({ params }: PageProps<"/repository/[dep
           folders={subfolders}
           parent={{ id: folder.id, level: folder.level, depth: folder.depth, name: folder.name, referenceId: folder.referenceId }}
           departmentCode={department.code}
-          canManage={canManage}
+          canCreate={canManage || level >= 3}
+          canEdit={canManage}
+          canDelete={canManage || level >= 4}
           templateHref={
             canManage && canCreateDocuments(ctx, department.id)
               ? `/repository/${department.code}/new-from-template?in=${folder.id}`

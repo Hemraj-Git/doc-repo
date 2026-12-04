@@ -345,3 +345,56 @@ export async function reopenDocument(documentId: string): Promise<ActionResult> 
   refreshAll(documentId)
   return ok()
 }
+
+// -----------------------------------------------------------------------------
+// Delete (to the Trash)
+// -----------------------------------------------------------------------------
+
+function trashError(error: { code?: string; message: string }) {
+  return /Give a reason/.test(error.message) ? fail("Give a reason.", { reason: "Give a reason" }) : fromDbError(error)
+}
+
+function trashReason(reason: string): ActionResult<string | null> {
+  const text = reason.trim()
+  if (text.length > 500) return fail("At most 500 characters.", { reason: "At most 500 characters" })
+  return ok(text || null)
+}
+
+/** The whole document and its files. Returns where to go next, since the document page is gone. */
+export async function deleteDocument(documentId: string, reason: string): Promise<ActionResult<{ href: string }>> {
+  await requireAppContext()
+  const text = trashReason(reason)
+  if (!text.ok) return text
+
+  const supabase = await createClient()
+  const { data: doc } = await supabase
+    .from("documents")
+    .select("folder:folders(id, level), department:departments(code)")
+    .eq("id", documentId)
+    .maybeSingle()
+  const { error } = await supabase.rpc("trash_document", { p_document_id: documentId, p_reason: text.data })
+  if (error) return trashError(error)
+
+  refreshAll(documentId)
+  const d = doc as unknown as { folder: { id: string; level: string } | null; department: { code: string } | null } | null
+  const href = !d?.department
+    ? "/my-documents"
+    : d.folder && d.folder.level !== "root"
+      ? `/repository/${d.department.code}/${d.folder.id}`
+      : `/repository/${d.department.code}`
+  return ok({ href })
+}
+
+/** The latest file only; the document goes back to the file before it, or to waiting for an upload. */
+export async function deleteVersion(documentId: string, versionId: string, reason: string): Promise<ActionResult> {
+  await requireAppContext()
+  const text = trashReason(reason)
+  if (!text.ok) return text
+
+  const supabase = await createClient()
+  const { error } = await supabase.rpc("trash_version", { p_version_id: versionId, p_reason: text.data })
+  if (error) return trashError(error)
+
+  refreshAll(documentId)
+  return ok()
+}
