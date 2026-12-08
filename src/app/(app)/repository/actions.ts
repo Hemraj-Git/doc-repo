@@ -122,28 +122,48 @@ export async function updateFolder(folderId: string, input: FolderInput): Promis
   return ok()
 }
 
-/** What deleting a folder would take with it: live files and sub-folders, as far as the user can see. */
-export async function previewFolderDelete(folderId: string): Promise<ActionResult<{ files: number; folders: number }>> {
+/**
+ * What deleting a folder would take with it: live files and sub-folders, as far as the user can see.
+ * `blocked` says why it can't be deleted at all (the database checks the same rules).
+ */
+export async function previewFolderDelete(
+  folderId: string
+): Promise<ActionResult<{ files: number; folders: number; blocked: string | null }>> {
   await requireAppContext()
   const folder = await loadFolder(folderId)
   if (!folder || folder.level === "root") return fail("Folder not found.")
 
   const supabase = await createClient()
-  const { data: all, error } = await supabase.from("folders").select("id, parent_id").eq("department_id", folder.department_id)
+  const { data: all, error } = await supabase
+    .from("folders")
+    .select("id, parent_id, template_instance_id")
+    .eq("department_id", folder.department_id)
   if (error) return fromDbError(error)
+  const rows = (all ?? []) as { id: string; parent_id: string | null; template_instance_id: string | null }[]
   const children = new Map<string, string[]>()
-  for (const f of (all ?? []) as { id: string; parent_id: string | null }[]) {
+  for (const f of rows) {
     if (f.parent_id) children.set(f.parent_id, [...(children.get(f.parent_id) ?? []), f.id])
   }
   const subtree = [folderId]
   for (let i = 0; i < subtree.length; i++) subtree.push(...(children.get(subtree[i]!) ?? []))
 
-  const { count, error: countError } = await supabase
-    .from("documents")
-    .select("id", { count: "exact", head: true })
-    .in("folder_id", subtree)
+  const instanceId = rows.find((f) => f.id === folderId)?.template_instance_id ?? null
+  const [{ count, error: countError }, instanceRoot, recurring] = await Promise.all([
+    supabase.from("documents").select("id", { count: "exact", head: true }).in("folder_id", subtree),
+    instanceId
+      ? supabase.from("template_instances").select("id").eq("root_folder_id", folderId).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from("recurring_series").select("id", { count: "exact", head: true }).in("folder_id", subtree),
+  ])
   if (countError) return fromDbError(countError)
-  return ok({ files: count ?? 0, folders: subtree.length - 1 })
+
+  const blocked =
+    instanceId && !instanceRoot.data
+      ? "This folder is part of a template's layout, so it can't be deleted on its own. Delete the whole folder that was created from the template instead."
+      : (recurring.count ?? 0) > 0
+        ? "This folder holds recurring requirements from a template, so it can't be deleted. Close it instead."
+        : null
+  return ok({ files: count ?? 0, folders: subtree.length - 1, blocked })
 }
 
 /** Moves the folder, its sub-folders and their documents to the Trash. The database checks who may. */

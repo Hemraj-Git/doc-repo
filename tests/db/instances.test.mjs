@@ -750,3 +750,84 @@ describe("slot entries with their own dates (semesters)", () => {
     })
   })
 })
+
+describe("deleting a folder created from a template", () => {
+  // A layout-only template, as for employee files: two folders and a one-time requirement, nothing recurring.
+  let tEmployee, nOffer, nPassport
+  before(async () => {
+    tEmployee = (await asUser(db, u.admin, (t) => one(t, "insert into public.templates (name, instance_label) values ('Employee', 'Employee name') returning id"))).id
+    nPassport = await addNode(tEmployee, "folder", "Passport", { order: 10 })
+    await addNode(tEmployee, "folder", "Contracts", { order: 20 })
+    nOffer = await addNode(tEmployee, "document", "Offer Letter", { order: 30 })
+  })
+  const employee = (tx, name = "Ravi Kumar") =>
+    instantiate(tx, u.hod, { name, uploaders: { [nOffer]: u.rao }, slots: {} }, apg, tEmployee)
+  const call = (tx, who, sql, params = []) => asUser(tx, who, (t) => one(t, sql, params))
+  const trashFolder = (tx, who, folder, reason = null) =>
+    call(tx, who, "select public.trash_folder($1, $2) as id", [folder, reason]).then((r) => r.id)
+  const sees = (tx, who, table, column, id) =>
+    asUser(tx, who, (t) => t.query(`select 1 from public.${table} where ${column} = $1`, [id])).then((r) => r.rows.length > 0)
+
+  test("a layout-only folder goes to the Trash whole, with its template link, and comes back on restore", async () => {
+    await db.transaction(async (tx) => {
+      const root = await employee(tx)
+      const inst = (await one(tx, "select id from public.template_instances where root_folder_id = $1", [root])).id
+      const passport = (await one(tx, "select id from public.folders where template_instance_id = $1 and template_node_id = $2", [inst, nPassport])).id
+
+      await expectErrorInTx(tx, () => trashFolder(tx, u.admin, passport, "x"), /part of a template's layout/)
+      // It holds the Offer Letter requirement, so the head of department can't; an administrator can, with a reason.
+      await expectErrorInTx(tx, () => trashFolder(tx, u.hod, root, "Left"), /only people who can delete documents/)
+      await expectErrorInTx(tx, () => trashFolder(tx, u.admin, root), /Give a reason/)
+      const item = await trashFolder(tx, u.admin, root, "Employee left")
+
+      const t = await one(tx, "select kind, name, folder_count, file_count from public.trash_items where id = $1", [item])
+      assert.deepEqual(t, { kind: "folder", name: "Ravi Kumar", folder_count: 2, file_count: 1 })
+      assert.equal(await sees(tx, u.hod, "folders", "id", root), false)
+      assert.equal(await sees(tx, u.hod, "template_instances", "id", inst), false, "out of the template's list and tracking")
+      assert.equal(await sees(tx, u.hod, "documents", "template_instance_id", inst), false)
+      await expectErrorInTx(tx, () => call(tx, u.admin, "select public.push_template_updates($1)", [inst]), /is in the Trash/)
+      await expectErrorInTx(tx, () => call(tx, u.hod, "select public.set_instance_status($1, false)", [inst]), /is in the Trash/)
+      await expectErrorInTx(tx, () => call(tx, u.hod, "select public.set_instance_dates($1, current_date, null)", [inst]), /is in the Trash/)
+
+      await call(tx, u.admin, "select public.restore_trash_item($1)", [item])
+      assert.equal(await sees(tx, u.hod, "template_instances", "id", inst), true)
+      assert.equal(await sees(tx, u.hod, "documents", "template_instance_id", inst), true)
+      await asUser(tx, u.admin, (t) =>
+        t.query("insert into public.template_nodes (template_id, kind, name, sort_order) values ($1, 'folder', 'Medical', 40)", [tEmployee])
+      )
+      const added = await call(tx, u.admin, "select public.push_template_updates($1) as n", [inst])
+      assert.equal(added.n, 1, "template updates reach it again")
+      await tx.rollback()
+    })
+  })
+
+  test("removing it for good deletes the template link; the template and other folders stay", async () => {
+    await db.transaction(async (tx) => {
+      const root = await employee(tx)
+      const other = await employee(tx, "Anita Das")
+      const inst = (await one(tx, "select id from public.template_instances where root_folder_id = $1", [root])).id
+      const item = await trashFolder(tx, u.admin, root, "Employee left")
+      await call(tx, u.admin, "select public.purge_trash_item($1)", [item])
+
+      assert.equal((await one(tx, "select count(*)::int as n from public.template_instances where id = $1", [inst])).n, 0)
+      assert.equal((await one(tx, "select count(*)::int as n from public.folders where id = $1 or template_instance_id = $2", [root, inst])).n, 0)
+      assert.equal((await one(tx, "select count(*)::int as n from public.documents where template_instance_id = $1", [inst])).n, 0)
+      assert.equal((await one(tx, "select count(*)::int as n from public.template_instances where root_folder_id = $1", [other])).n, 1)
+      assert.equal((await one(tx, "select count(*)::int as n from public.templates where id = $1", [tEmployee])).n, 1)
+      // The name is free again.
+      await employee(tx)
+      await tx.rollback()
+    })
+  })
+
+  test("anything recurring stays blocked, also from the folder above it", async () => {
+    await db.transaction(async (tx) => {
+      const program = await instantiate(tx, u.hod, payload())
+      const subject = (await one(tx, "select root_folder_id as id from public.template_instances where name = 'Navigation'")).id
+      await expectErrorInTx(tx, () => trashFolder(tx, u.admin, program, "x"), /recurring requirements/)
+      await expectErrorInTx(tx, () => trashFolder(tx, u.admin, subject, "x"), /recurring requirements/)
+      await expectErrorInTx(tx, () => trashFolder(tx, u.admin, apg, "x"), /recurring requirements/)
+      await tx.rollback()
+    })
+  })
+})

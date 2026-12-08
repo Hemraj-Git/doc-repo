@@ -11,9 +11,12 @@ import { deleteFolder, previewFolderDelete } from "./actions"
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-/** Moves a folder and everything in it to the Trash. A reason is needed when it holds files. */
+/**
+ * Moves a folder and everything in it to the Trash. A reason is needed when it holds files.
+ * Folders that can't go (part of a template's layout, or holding recurring requirements) say why up front.
+ */
 export function FolderDeleteDialog({ folder, onClose }: { folder: { id: string; name: string } | null; onClose: () => void }) {
-  const [contents, setContents] = useState<{ id: string; files: number; folders: number } | null>(null)
+  const [contents, setContents] = useState<{ id: string; files: number; folders: number; blocked: string | null } | null>(null)
   const [reason, setReason] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -53,6 +56,7 @@ export function FolderDeleteDialog({ folder, onClose }: { folder: { id: string; 
       close()
     })
 
+  const blocked = preview?.blocked ?? null
   const what = !preview
     ? "It moves to the Trash with everything inside it."
     : preview.files === 0 && preview.folders === 0
@@ -68,34 +72,44 @@ export function FolderDeleteDialog({ folder, onClose }: { folder: { id: string; 
     <Dialog open={Boolean(folder)} onOpenChange={(open) => !open && close()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Delete “{folder?.name}”?</DialogTitle>
+          <DialogTitle>{blocked ? `“${folder?.name}” can’t be deleted` : `Delete “${folder?.name}”?`}</DialogTitle>
           <DialogDescription>
-            {what} Everything can be restored from the Trash until it is removed for good. Its Reference ID stays reserved
-            until then.
+            {blocked ??
+              `${what} Everything can be restored from the Trash until it is removed for good. Its Reference ID stays reserved until then.`}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-1.5">
-          <Label htmlFor="folder-trash-reason">Reason{preview && preview.files > 0 ? "" : " (optional)"}</Label>
-          <Textarea
-            id="folder-trash-reason"
-            rows={3}
-            maxLength={500}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. Created by mistake"
-            aria-invalid={Boolean(error) || undefined}
-          />
-          {error && <p className="text-xs text-destructive">{error}</p>}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={close} disabled={pending}>
-            Cancel
-          </Button>
-          <Button variant="destructive" onClick={confirm} disabled={pending}>
-            {pending && <Loader2 className="animate-spin" />}
-            Move to Trash
-          </Button>
-        </DialogFooter>
+        {blocked ? (
+          <DialogFooter>
+            <Button variant="outline" onClick={close}>
+              Close
+            </Button>
+          </DialogFooter>
+        ) : (
+          <>
+            <div className="grid gap-1.5">
+              <Label htmlFor="folder-trash-reason">Reason{preview && preview.files > 0 ? "" : " (optional)"}</Label>
+              <Textarea
+                id="folder-trash-reason"
+                rows={3}
+                maxLength={500}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="e.g. Created by mistake"
+                aria-invalid={Boolean(error) || undefined}
+              />
+              {error && <p className="text-xs text-destructive">{error}</p>}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={close} disabled={pending}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={confirm} disabled={pending}>
+                {pending && <Loader2 className="animate-spin" />}
+                Move to Trash
+              </Button>
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

@@ -115,28 +115,31 @@ export function FolderList({ title, folders, parent, departmentCode, canCreate, 
                   </TableCell>
                   {hasActions && (
                     <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${f.name}`} />}
-                        >
-                          <MoreHorizontal />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {canEdit && (
-                            <DropdownMenuItem
-                              onClick={() => setDialog({ kind: "edit", folder: f, parentReferenceId: parent.referenceId })}
-                            >
-                              <Pencil /> Edit
-                            </DropdownMenuItem>
-                          )}
-                          {canEdit && canDelete && <DropdownMenuSeparator />}
-                          {canDelete && (
-                            <DropdownMenuItem variant="destructive" onClick={() => setDeleting(f)}>
-                              <Trash2 /> Delete
-                            </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      {/* A template layout's own sub-folders can't be deleted alone (a template update would add them back). */}
+                      {(canEdit || (canDelete && !f.templateNodeId)) && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${f.name}`} />}
+                          >
+                            <MoreHorizontal />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {canEdit && (
+                              <DropdownMenuItem
+                                onClick={() => setDialog({ kind: "edit", folder: f, parentReferenceId: parent.referenceId })}
+                              >
+                                <Pencil /> Edit
+                              </DropdownMenuItem>
+                            )}
+                            {canEdit && canDelete && !f.templateNodeId && <DropdownMenuSeparator />}
+                            {canDelete && !f.templateNodeId && (
+                              <DropdownMenuItem variant="destructive" onClick={() => setDeleting(f)}>
+                                <Trash2 /> Delete
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </TableCell>
                   )}
                 </TableRow>
