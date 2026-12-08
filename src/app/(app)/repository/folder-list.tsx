@@ -13,8 +13,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import type { FolderRow } from "@/lib/data/repository"
+import type { DocumentCounts, FolderRow } from "@/lib/data/repository"
+import { STATUS_STYLES } from "@/lib/documents"
 import { formatDate } from "@/lib/format"
+import { cn } from "@/lib/utils"
 import { FolderDeleteDialog } from "./folder-delete-dialog"
 import { FolderDialog, type FolderDialogMode, type FolderParent } from "./folder-dialog"
 import { EmptyState } from "@/components/empty-state"
@@ -22,6 +24,8 @@ import { EmptyState } from "@/components/empty-state"
 type Props = {
   title: string
   folders: FolderRow[]
+  /** Documents in each folder and all its sub-folders (not applicable left out). */
+  counts: Map<string, DocumentCounts>
   /** Where new folders are created. */
   parent: FolderParent
   departmentCode: string
@@ -36,7 +40,13 @@ type Props = {
   templateHref?: string
 }
 
-export function FolderList({ title, folders, parent, departmentCode, canCreate, canEdit, canDelete, emptyText, templateHref }: Props) {
+const NO_COUNTS: DocumentCounts = { total: 0, uploaded: 0, pending: 0 }
+
+function Count({ value }: { value: number }) {
+  return <span className={cn("tabular-nums", value === 0 && "text-muted-foreground")}>{value}</span>
+}
+
+export function FolderList({ title, folders, counts, parent, departmentCode, canCreate, canEdit, canDelete, emptyText, templateHref }: Props) {
   const [dialog, setDialog] = useState<FolderDialogMode | null>(null)
   const [deleting, setDeleting] = useState<FolderRow | null>(null)
   const isChildLevel = parent.level === "root"
@@ -74,7 +84,16 @@ export function FolderList({ title, folders, parent, departmentCode, canCreate, 
                 <TableHead>Name</TableHead>
                 <TableHead>Reference ID</TableHead>
                 <TableHead>Sub-folders</TableHead>
-                <TableHead>Created</TableHead>
+                <TableHead className="text-right" title="Documents in this folder and all its sub-folders">
+                  Total
+                </TableHead>
+                <TableHead className="text-right" title="A file is uploaded: in review, changes requested or approved">
+                  Uploaded
+                </TableHead>
+                <TableHead className="text-right" title="Waiting for upload">
+                  Pending
+                </TableHead>
+                <TableHead className="hidden md:table-cell">Created</TableHead>
                 {hasActions && (
                   <TableHead className="w-10">
                     <span className="sr-only">Actions</span>
@@ -109,7 +128,29 @@ export function FolderList({ title, folders, parent, departmentCode, canCreate, 
                       <span className="text-xs text-muted-foreground">Not used</span>
                     )}
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  {(() => {
+                    const c = counts.get(f.id) ?? NO_COUNTS
+                    return (
+                      <>
+                        <TableCell className="text-right font-medium">
+                          <Count value={c.total} />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Count value={c.uploaded} />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {c.pending > 0 ? (
+                            <Badge variant="outline" className={cn("tabular-nums", STATUS_STYLES.pending_upload)}>
+                              {c.pending}
+                            </Badge>
+                          ) : (
+                            <Count value={0} />
+                          )}
+                        </TableCell>
+                      </>
+                    )
+                  })()}
+                  <TableCell className="hidden text-xs text-muted-foreground md:table-cell">
                     {formatDate(f.createdAt)}
                     {f.createdBy && <div>{f.createdBy.fullName}</div>}
                   </TableCell>

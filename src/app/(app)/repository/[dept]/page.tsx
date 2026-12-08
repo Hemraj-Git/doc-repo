@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/page-header"
 import { requireNavAccess } from "@/lib/auth/guards"
 import { canCreateDocuments, canManageFolderAccess, canManageFolders } from "@/lib/auth/permissions"
 import { getMyGrantLevels } from "@/lib/data/folder-access"
-import { getRepositoryDepartment, listRepositoryDepartments, listSubfolders } from "@/lib/data/repository"
+import { getFolderDocumentCounts, getRepositoryDepartment, listRepositoryDepartments, listSubfolders } from "@/lib/data/repository"
 import { Breadcrumbs } from "../breadcrumbs"
 import { FolderAccessButton } from "../folder-access-dialog"
 import { FolderDocumentsSection } from "../folder-documents-section"
@@ -21,7 +21,14 @@ export default async function DepartmentRepositoryPage({ params }: PageProps<"/r
   const [ctx, department, visible] = await Promise.all([requireNavAccess("/repository"), getRepositoryDepartment(dept), listRepositoryDepartments()])
   if (!department) notFound()
 
-  const [folders, levels] = await Promise.all([listSubfolders(department.rootFolderId), getMyGrantLevels([department.rootFolderId])])
+  // Counts need the folder ids, so they follow the list while access levels load alongside.
+  const [{ folders, counts }, levels] = await Promise.all([
+    listSubfolders(department.rootFolderId).then(async (folders) => ({
+      folders,
+      counts: await getFolderDocumentCounts(folders.map((f) => f.id)),
+    })),
+    getMyGrantLevels([department.rootFolderId]),
+  ])
   const canManage = canManageFolders(ctx, department.id)
   // Access shared on the whole department: Create adds folders, Full also deletes them.
   const level = levels.get(department.rootFolderId) ?? 0
@@ -48,6 +55,7 @@ export default async function DepartmentRepositoryPage({ params }: PageProps<"/r
       <FolderList
         title="Folders"
         folders={folders}
+        counts={counts}
         parent={{ id: department.rootFolderId, level: "root", depth: 0, name: department.name, referenceId: null }}
         departmentCode={department.code}
         canCreate={canManage || level >= 3}

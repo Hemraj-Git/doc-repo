@@ -154,6 +154,26 @@ export async function listSubfolders(parentId: string): Promise<FolderRow[]> {
   return ((data ?? []) as unknown as FolderDb[]).map(toFolderRow)
 }
 
+/** Uploaded = a file is there (in review, changes requested, approved); pending = waiting for upload. */
+export type DocumentCounts = { total: number; uploaded: number; pending: number }
+
+/**
+ * Document counts per folder, including everything in its sub-folders however deep.
+ * Not applicable is left out. Counts only what the signed-in user can see.
+ */
+export async function getFolderDocumentCounts(folderIds: string[]): Promise<Map<string, DocumentCounts>> {
+  if (folderIds.length === 0) return new Map()
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("folder_document_counts", { p_folder_ids: folderIds })
+  if (error) fail("document counts", error.message)
+  return new Map(
+    ((data ?? []) as { folder_id: string; total: number; uploaded: number; pending: number }[]).map((r) => [
+      r.folder_id,
+      { total: r.total, uploaded: r.uploaded, pending: r.pending },
+    ])
+  )
+}
+
 export async function listDocumentTypes(options: { activeOnly?: boolean } = {}): Promise<DocumentTypeRow[]> {
   const supabase = await createClient()
   let query = supabase.from("document_types").select("id, code, name, description, is_active, sort_order").order("sort_order").order("code")

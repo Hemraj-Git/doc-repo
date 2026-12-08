@@ -235,3 +235,56 @@ describe("document types", () => {
     )
   })
 })
+
+describe("folder document counts", () => {
+  test("include nested sub-folders, leave out not applicable and the Trash, and follow access", async () => {
+    await db.transaction(async (tx) => {
+      const top = await createFolder(tx, { parentId: root[d.acad], level: "child", name: "Employees", ref: "ACD-EMP", allowSub: true })
+      const sub = await createFolder(tx, { parentId: top.id, level: "sub", name: "Ravi", allowSub: true })
+      const nested = await createFolder(tx, { parentId: sub.id, level: "sub", name: "Passport" })
+      const other = await createFolder(tx, { parentId: root[d.acad], level: "child", name: "Empty", ref: "ACD-EMT" })
+      const docType = (await one(tx, "select id from public.document_types where code = 'DOC'")).id
+      const add = (folder, status, extra = "") =>
+        tx.query(
+          `insert into public.documents (folder_id, department_id, name, document_type_id, assigned_uploader_id, created_by, status${extra ? ", not_applicable_reason" : ""})
+           values ($1, $2, 'Doc', $3, $4, $4, $5::public.document_status${extra ? ", 'n/a'" : ""})`,
+          [folder, d.acad, docType, u.lecturer, status]
+        )
+      await add(top.id, "pending_upload")
+      await add(sub.id, "approved")
+      await add(sub.id, "changes_requested")
+      await add(nested.id, "in_review")
+      await add(nested.id, "pending_upload")
+      await add(nested.id, "not_applicable", "reason")
+      // One in the Trash: hidden, so not counted.
+      const item = await one(
+        tx,
+        "insert into public.trash_items (kind, department_id, name, purge_after) values ('document', $1, 'Old', now() + interval '30 days') returning id",
+        [d.acad]
+      )
+      await tx.query("select set_config('app.trash_op', 'on', true)")
+      await tx.query(
+        `insert into public.documents (folder_id, department_id, name, document_type_id, assigned_uploader_id, created_by, status, trash_item_id)
+         values ($1, $2, 'Old', $3, $4, $4, 'approved', $5)`,
+        [nested.id, d.acad, docType, u.lecturer, item.id]
+      )
+      await tx.query("select set_config('app.trash_op', 'off', true)")
+
+      const counts = async (who) => {
+        const { rows } = await asUser(tx, who, (t) =>
+          t.query("select folder_id, total, uploaded, pending from public.folder_document_counts($1)", [[top.id, sub.id, nested.id, other.id]])
+        )
+        return Object.fromEntries(rows.map((r) => [r.folder_id, { total: r.total, uploaded: r.uploaded, pending: r.pending }]))
+      }
+      const hod = await counts(u.hodAcad)
+      assert.deepEqual(hod[top.id], { total: 5, uploaded: 3, pending: 2 }, "everything below, however deep")
+      assert.deepEqual(hod[sub.id], { total: 4, uploaded: 3, pending: 1 })
+      assert.deepEqual(hod[nested.id], { total: 2, uploaded: 1, pending: 1 }, "not applicable and the Trash left out")
+      assert.deepEqual(hod[other.id], { total: 0, uploaded: 0, pending: 0 })
+
+      const outsider = await counts(u.hodHr)
+      assert.deepEqual(outsider[top.id], { total: 0, uploaded: 0, pending: 0 }, "other departments count nothing")
+      await tx.rollback()
+    })
+  })
+})

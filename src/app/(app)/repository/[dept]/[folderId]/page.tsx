@@ -6,6 +6,7 @@ import { canCreateDocuments, canManageFolderAccess, canManageFolders } from "@/l
 import {
   folderAncestors,
   getFolder,
+  getFolderDocumentCounts,
   getRepositoryDepartment,
   listRepositoryDepartments,
   listSubfolders,
@@ -30,9 +31,15 @@ export default async function FolderPage({ params }: PageProps<"/repository/[dep
   const [ctx, department, folder] = await Promise.all([requireNavAccess("/repository"), getRepositoryDepartment(dept), getFolder(folderId)])
   if (!department || !folder || folder.level === "root" || folder.departmentId !== department.id) notFound()
 
-  const [ancestors, subfolders, visible, levels] = await Promise.all([
+  // Counts need the sub-folder ids, so they follow the list while the rest loads alongside.
+  const [ancestors, { subfolders, counts }, visible, levels] = await Promise.all([
     folderAncestors(folder.id),
-    folder.allowSubfolders ? listSubfolders(folder.id) : Promise.resolve([]),
+    folder.allowSubfolders
+      ? listSubfolders(folder.id).then(async (subfolders) => ({
+          subfolders,
+          counts: await getFolderDocumentCounts(subfolders.map((f) => f.id)),
+        }))
+      : Promise.resolve({ subfolders: [], counts: new Map() }),
     listRepositoryDepartments(),
     getMyGrantLevels([folder.id]),
   ])
@@ -84,6 +91,7 @@ export default async function FolderPage({ params }: PageProps<"/repository/[dep
         <FolderList
           title="Sub-folders"
           folders={subfolders}
+          counts={counts}
           parent={{ id: folder.id, level: folder.level, depth: folder.depth, name: folder.name, referenceId: folder.referenceId }}
           departmentCode={department.code}
           canCreate={canManage || level >= 3}
